@@ -1,6 +1,21 @@
+# macOS
 .DS_Store
+
+# Python
 __pycache__/
+*.pyc
 .venv/
-data/
 .pytest_cache/
+
+# Node
+node_modules/
+
+# Local data: player scores, recorded camera clips, the built camera helper
+data/
+
+# This room's camera calibration (made by `python -m penpen lens` / `calibrate`)
+calibration.json
+*.tmp
+
+# Build workspace for the plans
 .superpowers/

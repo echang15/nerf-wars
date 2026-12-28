@@ -1,0 +1,19 @@
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: "Cooper Black", "Bookman Old Style", Georgia, serif; }
+#stage { --u: 1px; overflow: hidden; background: #f3e6c8; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; }
+#menu, #results { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(14 * var(--u)); color: #1b1410; background: rgba(243, 230, 200, 0.82); }
+#menu[hidden], #results[hidden], #banner[hidden], #addForm[hidden] { display: none; }
+#menu h1, #results h1 { margin: 0 0 calc(10 * var(--u)); font-size: calc(80 * var(--u)); color: #c8372d; -webkit-text-stroke: calc(3 * var(--u)) #1b1410; letter-spacing: calc(2 * var(--u)); }
+#items { display: flex; flex-direction: column; gap: calc(10 * var(--u)); align-items: stretch; }
+button { font: inherit; font-size: calc(34 * var(--u)); padding: calc(8 * var(--u)) calc(34 * var(--u)); border: calc(5 * var(--u)) solid #1b1410; border-radius: calc(40 * var(--u)); background: #f7f4ec; color: #1b1410; cursor: pointer; box-shadow: 0 calc(5 * var(--u)) 0 #1b1410; }
+button.focus, button:hover { background: #e8b33c; }
+button:disabled { opacity: 0.4; }
+#addForm { display: flex; gap: calc(10 * var(--u)); }
+#addForm input { font: inherit; font-size: calc(34 * var(--u)); padding: calc(6 * var(--u)) calc(16 * var(--u)); border: calc(5 * var(--u)) solid #1b1410; border-radius: calc(16 * var(--u)); width: calc(360 * var(--u)); }
+#results table { font-size: calc(38 * var(--u)); border-spacing: calc(30 * var(--u)) calc(4 * var(--u)); }
+#results td:last-child { text-align: right; font-weight: 700; }
+#results .best { color: #c8372d; }
+#results .row { display: flex; gap: calc(20 * var(--u)); margin-top: calc(14 * var(--u)); }
+#banner { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); padding: 8px 18px; border-radius: 10px; background: #1b1410; color: #f3e6c8; font: 700 20px sans-serif; z-index: 3; max-width: 90vw; }
+#align { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2; cursor: crosshair; }
+#results > div:not(.row) { font-size: calc(34 * var(--u)); }

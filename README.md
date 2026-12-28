@@ -14,6 +14,30 @@ Needs Python 3.10+ and Chrome or Edge.
     python -m penpen              # click to shoot
     python -m penpen synthetic    # simulated darts through the real tracker
 
+## Playing
+
+Pick who's shooting, then choose **Story** or a **Practice** round from the menu.
+
+- **Story:** Penpen travels through five scenes: the shore, the fishing hole, the snowy woods, the igloo village and the big iceberg.
+  Gulls, seals, foxes and puffins sneak in from cover to steal fish from Penpen's bucket, and a pelican shows up at the end. Bonk them
+  before they get away, and a stolen fish goes back in the bucket. There's no game over: your score is the fish you kept plus the critters you bonked.
+- **Practice:** still targets, moving targets or a mix, for 60 seconds. The results show how far your darts land from the bullseye's centre,
+  which also tells you whether the camera is lined up.
+- **Darts per magazine** (Settings): set it to your blaster's size. When it's empty, Penpen ducks behind a snowbank, and the critters can't steal.
+  Press Next on the clicker (or Space) when you've reloaded.
+- **Difficulty:** Little kid, Big kid or Grown-up. Each player keeps their own, and their bests are kept for each one.
+
+| Key | Clicker | |
+|---|---|---|
+| Arrows / Tab, Enter / Space | Next moves, Back chooses | Menus |
+| Space | Next | Reload (during play) |
+| Esc | Back | Menu (pauses) |
+| `F` | | Full screen |
+| `L` | | Line up the picture with the tape marks |
+| `M` | | Sound on/off |
+
+Click to shoot when there's no camera. Scores are kept on this computer in `data/scores.json`.
+
 ## What you need
 
 - **Camera:** a mono global-shutter USB camera, 120 fps, without an IR-cut filter (OV9281, the same model as Snapshot's),
@@ -66,6 +90,11 @@ whether it's right: if darts land consistently behind a moving target, raise it.
 | `python -m penpen replay <name>` | Run a recorded clip through the tracker and game |
 
 Add `--no-browser` to any of the first three to not open the game.
+
+## Art
+
+Everything is drawn in code, in a 1950s cartoon style. `ART.md` explains how to replace it with custom art, and
+`http://localhost:8000/art.html` shows every character (add `?hits` to see what counts as a hit).
 
 ## Tests
 
