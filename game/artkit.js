@@ -1,6 +1,7 @@
 // Shared pieces for drawing and animating the cast.
 import { CRITTER_ACTIONS } from './rig.js';
 import { PALETTE as C, ink, flat, ellipse } from './style.js';
+import { drawSprite } from './assets.js';
 
 const key = (t, pose) => ({ t, pose });
 
@@ -36,32 +37,83 @@ export function eye(ctx, x, y, r, worried = false) {
   flat(ctx, ellipse(x + r * 0.45, y - r * 0.2, r * 0.18, r * 0.22), '#ffffff');
 }
 
-/** A small fish, nose to the right, centred on (x, y). */
+/** A small glossy arcade fish, nose to the right, centred on (x, y). */
 export function fish(ctx, x, y, len = 46, rot = 0) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  const h = len * 0.32;
-  ink(ctx, (c) => { c.moveTo(len / 2, 0); c.quadraticCurveTo(0, -h, -len * 0.3, 0); c.quadraticCurveTo(0, h, len / 2, 0); c.moveTo(-len * 0.3, 0); c.lineTo(-len / 2, -h * 0.8); c.lineTo(-len / 2, h * 0.8); c.closePath(); }, C.fish, 3);
-  flat(ctx, ellipse(len * 0.28, -h * 0.15, 2.5, 2.5), C.ink);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  if (!drawSprite(ctx, 'props/fish.png', 0, 0, len * 1.2)) {
+    const h = len * 0.32;
+    ink(ctx, (c) => { c.moveTo(len / 2, 0); c.quadraticCurveTo(0, -h, -len * 0.3, 0); c.quadraticCurveTo(0, h, len / 2, 0); c.moveTo(-len * 0.3, 0); c.lineTo(-len / 2, -h * 0.8); c.lineTo(-len / 2, h * 0.8); c.closePath(); }, C.fish, 3);
+    flat(ctx, ellipse(len * 0.28, -h * 0.15, 2.5, 2.5), C.ink);
+  }
   ctx.restore();
 }
 
-/** Stars circling a bonked head. */
-export function stars(ctx, t, r = 40, y = -40) {
+/** Punchy arcade cartoon stars circling a bonked head. */
+export function stars(ctx, t, r = 42, y = -44) {
+  const starCols = ['#ffe14d', '#ff9d2e', '#fff49c'];
   for (let i = 0; i < 3; i++) {
-    const a = t * 7 + (i * Math.PI * 2) / 3, x = Math.cos(a) * r, yy = y + Math.sin(a) * r * 0.35;
-    ink(ctx, (c) => { for (let k = 0; k < 10; k++) { const rr = k % 2 ? 5 : 12, aa = (k * Math.PI) / 5 - Math.PI / 2; c[k ? 'lineTo' : 'moveTo'](x + Math.cos(aa) * rr, yy + Math.sin(aa) * rr); } c.closePath(); }, C.star, 3);
+    const a = t * 7.5 + (i * Math.PI * 2) / 3;
+    const x = Math.cos(a) * r;
+    const yy = y + Math.sin(a) * r * 0.36;
+    const sc = 0.82 + 0.25 * Math.sin(a);
+    ctx.save();
+    ctx.translate(x, yy);
+    ctx.rotate(t * 4 + i);
+    ctx.scale(sc, sc);
+    ink(ctx, (c) => {
+      for (let k = 0; k < 10; k++) {
+        const rr = k % 2 ? 6.5 : 15;
+        const aa = (k * Math.PI) / 5 - Math.PI / 2;
+        c[k ? 'lineTo' : 'moveTo'](Math.cos(aa) * rr, Math.sin(aa) * rr);
+      }
+      c.closePath();
+    }, starCols[i % 3], 3.5);
+    flat(ctx, ellipse(-2, -3, 3.5, 2.5), '#ffffff');
+    ctx.restore();
   }
 }
 
-/** Loose feathers drifting off a bonked bird. */
+/** Loose cel-shaded feathers drifting off a bonked bird. */
 export function feathers(ctx, t, colour) {
-  for (let i = 0; i < 3; i++) {
-    const x = -30 + i * 30, y = -20 - ((t * 60 + i * 23) % 60);
-    ink(ctx, ellipse(x, y, 5, 12, 0.6 * (i - 1) + Math.sin(t * 6 + i) * 0.4), colour, 2.5);
+  for (let i = 0; i < 4; i++) {
+    const prog = (t * 1.1 + i * 0.27) % 1;
+    const x = -38 + i * 26 + Math.sin(t * 7 + i * 2) * 14;
+    const y = -16 - prog * 68;
+    const rot = 0.7 * (i - 1.5) + Math.sin(t * 6 + i) * 0.5;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ink(ctx, (c) => {
+      c.moveTo(0, -14);
+      c.bezierCurveTo(9, -6, 9, 8, 0, 14);
+      c.bezierCurveTo(-9, 8, -9, -6, 0, -14);
+    }, colour, 3);
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(0, 18);
+    ctx.stroke();
+    ctx.restore();
   }
 }
 
-/** Sweat drops: a worried big critter. */
-export function sweat(ctx, x, y) {
-  ink(ctx, (c) => { c.moveTo(x, y - 10); c.quadraticCurveTo(x + 7, y + 2, x, y + 6); c.quadraticCurveTo(x - 7, y + 2, x, y - 10); }, '#bfe6f2', 2.5);
+/** Glossy comic sweat drops for a worried boss critter. */
+export function sweat(ctx, x, y, t = 0) {
+  const drop = (dx, dy, s) => {
+    ctx.save();
+    ctx.translate(x + dx, y + dy + Math.sin(t * 10 + dx) * 3);
+    ctx.scale(s, s);
+    ink(ctx, (c) => {
+      c.moveTo(0, -12);
+      c.quadraticCurveTo(9, 2, 0, 9);
+      c.quadraticCurveTo(-9, 2, 0, -12);
+    }, '#7ae1ff', 3);
+    flat(ctx, ellipse(-2, 0, 2, 3.5, -0.3), '#ffffff');
+    ctx.restore();
+  };
+  drop(0, 0, 1.15);
+  drop(-14, 14, 0.75);
 }

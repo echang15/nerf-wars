@@ -1,15 +1,14 @@
 # Art in Penpen Defense
 
-Everything on screen is drawn in code for now. This page is for whoever replaces it with custom art later:
-what you can change freely, and what the game depends on.
+Characters, props, and painted backdrops use illustrated PNG/WebP arcade art in `game/assets/` (loaded via `game/assets.js`), with procedural Canvas fallbacks so headless tests and loading frames still draw cleanly.
 
 ## The look
 
-1950s theatrical cartoon: flat fills, bold ink outlines, squash-and-stretch, a limited palette, slapstick.
+Classic cartoon arcade (Point Blank / Cuphead / Sega arcade aesthetic): vibrant cel-shaded illustrations, bold espresso-brown ink outlines (`#1b1410`), glossy arcade highlights, squash-and-stretch puppet rigs, and slapstick VFX.
 All characters are **original**. Don't copy Chilly Willy or any other existing cartoon character.
 Nothing gory: a hit critter sees stars, loses a few feathers, squashes and tumbles away.
 
-The palette and outline width live in `game/style.js`. Change them there to retune the whole game.
+The fallback palette and outline width live in `game/style.js`, and image assets live under `game/assets/` (`backdrops/`, `props/`, `penpen/`, `gull/`, `seal/`, `fox/`, `puffin/`, `pelican/`).
 
 ## Characters (`game/art/*.js`)
 

@@ -1,5 +1,6 @@
 // Penpen: a round little penguin with an oversized head, a tuft of three feathers and a red knit scarf. An original design.
 import { PALETTE as C, ink, flat, ellipse } from '../style.js';
+import { sprite, drawSprite } from '../assets.js';
 
 const parts = [
   { name: 'footL', parent: 'body', pivot: [-32, 82], z: 0 },
@@ -15,22 +16,49 @@ const parts = [
   { name: 'beak', parent: 'head', pivot: [0, 20], z: 7 },
 ];
 
+const hasBodyArt = () => Boolean(sprite('penpen/body.png'));
+const hasHeadArt = () => Boolean(sprite('penpen/head.png'));
+
 const D = {
-  body: (ctx) => ink(ctx, ellipse(0, 0, 68, 90), C.penguin),
-  belly: (ctx) => ink(ctx, ellipse(0, 0, 46, 64), C.belly, 4),
-  head: (ctx) => {
+  body: (ctx) => {
+    if (drawSprite(ctx, 'penpen/body.png', 2, 2, 168)) return;
+    ink(ctx, ellipse(0, 0, 68, 90), C.penguin);
+  },
+  belly: (ctx) => {
+    if (hasBodyArt()) return;
+    ink(ctx, ellipse(0, 0, 46, 64), C.belly, 4);
+  },
+  head: (ctx, look) => {
+    const imgPath = look.worried ? 'penpen/head_worried.png' : 'penpen/head.png';
+    if (drawSprite(ctx, imgPath, look.worried ? 8 : 0, -6, look.worried ? 174 : 162)) return;
     ink(ctx, (c) => { c.moveTo(-6, -64); c.quadraticCurveTo(-14, -92, -2, -96); c.moveTo(4, -64); c.quadraticCurveTo(6, -98, 20, -94); c.moveTo(12, -62); c.quadraticCurveTo(30, -84, 40, -74); }, null, 6);
     ink(ctx, ellipse(0, 0, 66, 64), C.penguin);
     flat(ctx, (c) => { c.moveTo(-50, 4); c.bezierCurveTo(-48, -36, -10, -30, 0, -14); c.bezierCurveTo(10, -30, 48, -36, 50, 4); c.bezierCurveTo(44, 46, -44, 46, -50, 4); }, C.belly);
   },
-  eyeL: (ctx, look) => eye(ctx, look, -1),
-  eyeR: (ctx, look) => eye(ctx, look, 1),
-  beak: (ctx) => ink(ctx, (c) => { c.moveTo(-16, -4); c.quadraticCurveTo(0, -12, 16, -4); c.quadraticCurveTo(4, 18, 0, 20); c.quadraticCurveTo(-4, 18, -16, -4); }, C.beak, 4),
-  flipperL: (ctx) => flipper(ctx, -1),
-  flipperR: (ctx) => flipper(ctx, 1),
-  footL: (ctx) => ink(ctx, ellipse(0, 0, 30, 12), C.beak, 4),
-  footR: (ctx) => ink(ctx, ellipse(0, 0, 30, 12), C.beak, 4),
+  eyeL: (ctx, look) => { if (!hasHeadArt()) eye(ctx, look, -1); },
+  eyeR: (ctx, look) => { if (!hasHeadArt()) eye(ctx, look, 1); },
+  beak: (ctx) => {
+    if (hasHeadArt()) return;
+    ink(ctx, (c) => { c.moveTo(-16, -4); c.quadraticCurveTo(0, -12, 16, -4); c.quadraticCurveTo(4, 18, 0, 20); c.quadraticCurveTo(-4, 18, -16, -4); }, C.beak, 4);
+  },
+  flipperL: (ctx) => {
+    if (drawSprite(ctx, 'penpen/flipperL.png', -20, 32, 76)) return;
+    flipper(ctx, -1);
+  },
+  flipperR: (ctx) => {
+    if (drawSprite(ctx, 'penpen/flipperR.png', 20, 32, 76)) return;
+    flipper(ctx, 1);
+  },
+  footL: (ctx) => {
+    if (drawSprite(ctx, 'penpen/foot.png', -4, 4, 62)) return;
+    ink(ctx, ellipse(0, 0, 30, 12), C.beak, 4);
+  },
+  footR: (ctx) => {
+    if (drawSprite(ctx, 'penpen/foot.png', 4, 4, 62, null, true)) return;
+    ink(ctx, ellipse(0, 0, 30, 12), C.beak, 4);
+  },
   scarf: (ctx) => {
+    if (hasBodyArt()) return;
     ink(ctx, (c) => { c.moveTo(-58, -8); c.quadraticCurveTo(0, 14, 58, -8); c.lineTo(56, 14); c.quadraticCurveTo(0, 34, -56, 14); c.closePath(); }, C.scarf, 5);
     ink(ctx, (c) => { c.moveTo(22, 14); c.lineTo(40, 64); c.lineTo(18, 66); c.lineTo(8, 18); c.closePath(); }, C.scarf, 5);
     flat(ctx, (c) => { for (const x of [-36, -14, 8, 30]) c.rect(x, 2, 8, 12); }, C.scarfShade);
