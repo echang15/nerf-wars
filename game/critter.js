@@ -96,6 +96,6 @@ export class Critter {
 
   draw(ctx, t) {
     if (this.state === 'gone' || this.state === 'hide') return;
-    draw(ctx, this.art, this.place(), this.pose(), { t, carrying: this.carrying, hp: this.hp });
+    draw(ctx, this.art, this.place(), this.pose(), { t, carrying: this.carrying, hp: this.hp, bonked: this.state === 'bonked' });
   }
 }

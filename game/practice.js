@@ -4,6 +4,9 @@ import { Ammo } from './ammo.js';
 import { History } from './history.js';
 import { hitTest } from './hit.js';
 import { POINTS, accuracy } from './score.js';
+import { draw, sample } from './rig.js';
+import bullseye, { RADIUS as BULL_R } from './art/bullseye.js';
+import cutout, { RADIUS as CUT_R } from './art/cutout.js';
 
 const ROPE = 200; // a swinging target hangs this far below its pivot
 
@@ -62,6 +65,17 @@ export class PracticeRound {
     this.offsets.push({ dx: point.x - shape.x, dy: point.y - shape.y });
     this.marks.push({ ...point, t, kind: 'ring' }); this.events.push({ type: 'ring', ring });
     return { kind: 'ring', points, ring };
+  }
+
+  draw(ctx, t) {
+    for (const p of this.placed()) {
+      if (!p.up) continue;
+      const art = p.target.kind === 'bullseye' ? bullseye : cutout, scale = p.r / (art === bullseye ? BULL_R : CUT_R);
+      ctx.save();
+      if (p.angle) { ctx.translate(p.x, p.y); ctx.rotate(-p.angle); ctx.translate(-p.x, -p.y); }
+      draw(ctx, art, { x: p.x, y: p.y, scale, flip: false }, sample(art.anims.idle, t), { t, critter: p.target.critter });
+      ctx.restore();
+    }
   }
 
   takeEvents() { const e = this.events; this.events = []; return e; }

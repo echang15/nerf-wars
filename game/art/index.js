@@ -1,4 +1,14 @@
-// Every character, for the art viewer. Add new ones here.
+// Every character, for the art viewer and the checks. Add new ones here.
 import penpen from './penpen.js';
+import gull from './gull.js';
+import seal from './seal.js';
+import fox from './fox.js';
+import puffin from './puffin.js';
+import pelican from './pelican.js';
+import bullseye from './bullseye.js';
+import cutout from './cutout.js';
+import fishpile from './fishpile.js';
+import snowbank from './snowbank.js';
 
-export const ALL = [penpen];
+export const ALL = [penpen, gull, seal, fox, puffin, pelican, bullseye, cutout, fishpile, snowbank];
+export const CRITTERS = { gull, seal, fox, puffin, pelican };
