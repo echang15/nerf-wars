@@ -184,7 +184,11 @@ class CameraThread(threading.Thread):
         clock, warned = FrameClock(self.spec["fps"]), False
         since, n, failures = time.perf_counter(), 0, 0
         while not self.stop.is_set():
-            ok, frame = self.cap.read()
+            try:
+                ok, frame = self.cap.read()
+            except Exception as e:  # unplugged: the game goes on with the mouse
+                print(f"\n*** {self.camera.capitalize()} camera lost; still serving the game. ({e})")
+                break
             now = time.perf_counter()
             if not ok:
                 failures += 1
