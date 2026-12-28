@@ -5,7 +5,10 @@ import { stubCtx } from './stubctx.js';
 import { CRITTER_ACTIONS } from '../../game/rig.js';
 
 const dir = new URL('../../game/art/', import.meta.url);
-const files = readdirSync(dir).filter((f) => f.endsWith('.js'));
+const files = readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'index.js');
+const { ALL } = await import(new URL('index.js', dir));
+
+test('the art index lists every character', () => assert.equal(ALL.length, files.length));
 
 for (const file of files) {
   const art = (await import(new URL(file, dir))).default;
