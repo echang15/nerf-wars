@@ -70,3 +70,44 @@ test('picking a player', () => {
   assert.equal(s.screen, 'main');
   assert.deepEqual(s.action, { type: 'player', name: 'Sam' });
 });
+
+test('the results screen starts on Next player, so hand-over is one press', () => {
+  let s = route(route(base(), { type: 'back' }), { type: 'finished' });
+  assert.equal(focused(s), 'nextPlayer');
+  s = route(s, { type: 'back' });
+  assert.equal(s.screen, 'players');
+});
+
+test('changing player or difficulty while paused ends the paused run', () => {
+  let s = route(route(base(), { type: 'back' }), { type: 'menu' });
+  s = route(route(s, { type: 'choose', id: 'players' }), { type: 'choose', id: 'player:Sam' });
+  assert.equal(s.paused, false);
+  assert.ok(!menuModel(s).find((i) => i.id === 'resume').enabled);
+  s = route(route(route(s, { type: 'back' }), { type: 'menu' }), { type: 'choose', id: 'difficulty' });
+  s = route(s, { type: 'choose', id: 'difficulty:grownup' });
+  assert.equal(s.paused, false);
+});
+
+test('practice can be timed or free play', () => {
+  let s = route(base(), { type: 'choose', id: 'settings' });
+  assert.ok(menuModel(s).find((i) => i.id === 'practiceTime').label.includes('60'));
+  s = route(s, { type: 'choose', id: 'practiceTime' });
+  assert.equal(s.settings.practiceTime, null);
+  assert.ok(menuModel(s).find((i) => i.id === 'practiceTime').label.includes('free'));
+});
+
+test('a paused run can be ended to see its results', () => {
+  let s = route(route(base(), { type: 'choose', id: 'practice:still' }), { type: 'menu' });
+  s = route(s, { type: 'choose', id: 'end' });
+  assert.equal(s.screen, 'playing');
+  assert.deepEqual(s.action, { type: 'end' });
+  assert.ok(!menuModel(route(base(), { type: 'next' })).find((i) => i.id === 'end').enabled, 'only while paused');
+});
+
+test('the clicker\'s Next on the results screen hands over straight away; arrow keys only move', () => {
+  const r = route(route(base(), { type: 'back' }), { type: 'finished' });
+  assert.equal(route(r, { type: 'next' }).screen, 'players');
+  const moved = route(r, { type: 'move' });
+  assert.equal(moved.screen, 'results');
+  assert.equal(focused(moved), 'menu');
+});

@@ -1,4 +1,5 @@
 import asyncio
+import time
 import threading
 
 from aiohttp.test_utils import TestClient, TestServer
@@ -69,12 +70,63 @@ def test_camera_lost_keeps_serving(tmp_path, monkeypatch, capsys):
     fake = FakeCapture(fail_after=3)
     monkeypatch.setattr(capture, "open_camera", lambda spec: fake)
     seen = []
-    th = capture.CameraThread("tarp", config.load()["cameras"]["tarp"], lambda *a: seen.append(a))
+    status = []
+    th = capture.CameraThread("tarp", config.load()["cameras"]["tarp"], lambda *a: seen.append(a), on_status=status.append)
     th.start()
+    time.sleep(1.3)
+    assert th.is_alive(), "it keeps trying to open the camera again"
+    th.stop.set()
     th.join(2)
-    assert not th.is_alive() and len(seen) == 3 and fake.released
-    assert "Tarp camera lost; still serving the game" in capsys.readouterr().out
+    assert len(seen) == 3 and status[:1] == [False]
+    assert "stopped sending frames" in capsys.readouterr().out
 
     async def test(client, hub):
         assert (await client.get("/api/venue")).status == 200
     with_client(tmp_path, monkeypatch, test)
+
+
+class SilentCapture:
+    """What the Mac camera does when unplugged: every read waits, then fails."""
+    def __init__(self):
+        self.released = False
+
+    def read(self):
+        time.sleep(0.05)
+        return False, None
+
+    def release(self):
+        self.released = True
+
+
+def test_silent_camera_reported_within_a_second(monkeypatch, capsys):
+    monkeypatch.setattr(capture, "open_camera", lambda spec: SilentCapture())
+    status = []
+    th = capture.CameraThread("tarp", config.load()["cameras"]["tarp"], lambda *a: None, on_status=status.append)
+    th.start()
+    time.sleep(1.4)
+    th.stop.set()
+    th.join(2)
+    assert status[:1] == [False]
+    assert "stopped sending frames" in capsys.readouterr().out
+
+
+def test_a_tracker_error_is_logged_and_reading_goes_on(monkeypatch, capsys):
+    monkeypatch.setattr(capture, "open_camera", lambda spec: FakeCapture())
+    calls = []
+
+    def boom(*a):
+        calls.append(1)
+        raise ValueError("bad frame")
+    th = capture.CameraThread("tarp", config.load()["cameras"]["tarp"], boom)
+    th.start()
+    time.sleep(0.2)
+    th.stop.set()
+    th.join(2)
+    assert len(calls) > 3
+    assert "bad frame" in capsys.readouterr().out
+
+
+def test_hub_hello_says_whether_the_camera_is_working():
+    hub = server.Hub("cameras")
+    hub.camera_status(False)
+    assert hub.hello() == {"type": "hello", "source": "cameras", "camera": False}

@@ -171,41 +171,87 @@ def list_cameras():
 
 
 class CameraThread(threading.Thread):
-    """Reads one camera and hands each grayscale frame to `on_frame(name, gray, time)`."""
+    """Reads one camera and hands each grayscale frame to `on_frame(name, gray, time)`.
+    on_status(online) is told when the camera stops sending (within about a second) and when it is back."""
 
-    def __init__(self, name, spec, on_frame):
+    QUIET = 1.0    # s without a frame before the camera counts as lost
+    REOPEN = 3.0   # s between attempts to open a lost camera again
+
+    def __init__(self, name, spec, on_frame, on_status=None):
         super().__init__(daemon=True, name=f"camera-{name}")
-        self.camera, self.spec, self.on_frame = name, spec, on_frame
+        self.camera, self.spec, self.on_frame, self.on_status = name, spec, on_frame, on_status or (lambda online: None)
         self.cap = open_camera(spec)
         self.stop = threading.Event()
         self.fps = 0.0
 
+    def _read(self):
+        try:
+            return self.cap.read()
+        except Exception as e:  # unplugged
+            return False, e
+
+    def _reopen(self):
+        try:
+            self.cap.release()
+        except Exception:
+            pass
+        try:
+            self.cap = open_camera(self.spec)
+        except (Exception, SystemExit):
+            self.cap = _Closed()
+
     def run(self):
-        clock, warned = FrameClock(self.spec["fps"]), False
-        since, n, failures = time.perf_counter(), 0, 0
+        clock, warned, errors = FrameClock(self.spec["fps"]), False, 0
+        since, n = time.perf_counter(), 0
+        last_frame = last_try = time.perf_counter()
+        online = True
         while not self.stop.is_set():
-            try:
-                ok, frame = self.cap.read()
-            except Exception as e:  # unplugged: the game goes on with the mouse
-                print(f"\n*** {self.camera.capitalize()} camera lost; still serving the game. ({e})")
-                break
+            ok, frame = self._read()
             now = time.perf_counter()
             if not ok:
-                failures += 1
-                if failures == 30:
-                    print(f"\n*** The {self.camera} camera stopped sending frames. Check its cable, then restart.")
+                if online and now - last_frame > self.QUIET:
+                    online = False
+                    why = f" ({frame})" if isinstance(frame, Exception) else ""
+                    print(f"\n*** The {self.camera} camera stopped sending frames{why}. Check its cable; still serving the game.")
+                    self.on_status(False)
+                if not online and now - last_try > self.REOPEN:
+                    last_try = now
+                    self._reopen()
                 time.sleep(0.02)
                 continue
-            failures = 0
-            self.on_frame(self.camera, to_gray(frame), clock.stamp(now))
+            last_frame = now
+            if not online:
+                online = True
+                print(f"\n*** The {self.camera} camera is back.")
+                self.on_status(True)
+            try:
+                self.on_frame(self.camera, to_gray(frame), clock.stamp(now))
+            except Exception as e:  # a bad frame must not stop the camera
+                errors += 1
+                if errors == 1 or errors % 600 == 0:
+                    print(f"\n*** Error while tracking ({errors} so far): {e!r}")
             n += 1
             if now - since > 3:
                 self.fps, since, n = n / (now - since), now, 0
                 if self.fps < 0.85 * self.spec["fps"] and not warned:
                     warned = True
                     print(f"\n*** The {self.camera} camera is running at {self.fps:.0f} fps, not {self.spec['fps']}. "
-                          "Fast darts may be missed. Use a USB 3 port per camera and a shorter exposure.")
-        self.cap.release()
+                          "Fast darts may be missed. Use a USB 3 port and a shorter exposure.")
+        try:
+            self.cap.release()
+        except Exception:
+            pass
+
+
+class _Closed:
+    """Stands in for a camera that couldn't be opened again yet."""
+
+    def read(self):
+        time.sleep(0.05)
+        return False, None
+
+    def release(self):
+        pass
 
 
 def record(cfg, name, seconds):

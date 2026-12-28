@@ -39,3 +39,14 @@ test('a closed connection stays closed', () => {
   assert.equal(FakeSocket.made.length, 1);
   mock.timers.reset();
 });
+
+test('camera status reaches onCamera', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  FakeSocket.made = [];
+  const seen = [];
+  connect({ url: 'ws://x/ws', WebSocketImpl: FakeSocket, onHit() {}, onCamera: (c) => seen.push(c) });
+  FakeSocket.made[0].receive({ type: 'camera', online: false });
+  FakeSocket.made[0].receive({ type: 'hello', source: 'cameras', camera: true });
+  assert.deepEqual(seen, [false, true]);
+  mock.timers.reset();
+});

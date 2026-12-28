@@ -20,6 +20,7 @@ class Hub:
         self.source, self.clients, self.loop = source, set(), None
         self.count = 0
         self.lock = threading.Lock()
+        self.camera = None  # True/False once a camera is in use: whether it is sending frames
 
     def next_id(self):
         with self.lock:
@@ -38,17 +39,23 @@ class Hub:
             except ConnectionError:
                 self.clients.discard(ws)
 
+    def camera_status(self, online):
+        self.camera = online
+        self.send({"type": "camera", "online": online})
+
     def hello(self):
-        return {"type": "hello", "source": self.source}
+        return {"type": "hello", "source": self.source, **({} if self.camera is None else {"camera": self.camera})}
 
     async def connect(self, request):
         ws = web.WebSocketResponse(heartbeat=10)
         await ws.prepare(request)
         self.clients.add(ws)
-        await ws.send_json(self.hello())
-        async for _ in ws:
-            pass  # the game doesn't say anything back
-        self.clients.discard(ws)
+        try:
+            await ws.send_json(self.hello())
+            async for _ in ws:
+                pass  # the game doesn't say anything back
+        finally:
+            self.clients.discard(ws)
         return ws
 
 
@@ -74,7 +81,9 @@ class Tracking:
 
     def start(self):
         tracker = DartTracker(needed_calibration(), config.venue_m(self.cfg), self.cfg["tracking"])
-        self.thread = capture.CameraThread("tarp", self.cfg["cameras"]["tarp"], lambda _, gray, t: tell(self.hub, tracker.process(gray, t), t))
+        self.thread = capture.CameraThread("tarp", self.cfg["cameras"]["tarp"], lambda _, gray, t: tell(self.hub, tracker.process(gray, t), t),
+                                           on_status=self.hub.camera_status)
+        self.hub.camera = True
         self.thread.start()
 
     def stop(self):

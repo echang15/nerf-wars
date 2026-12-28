@@ -22,6 +22,7 @@ import snowbank from './art/snowbank.js';
 const $ = (id) => document.getElementById(id);
 const store = (k, v) => { try { return v === undefined ? JSON.parse(localStorage.getItem('penpen.' + k)) : localStorage.setItem('penpen.' + k, JSON.stringify(v)); } catch { return null; } };
 const clock = () => performance.now() / 1000;
+const escapeHtml = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const venue = await fetch('/api/venue').then((r) => r.json());
 const { w: SW, h: SH } = stageSize(venue), ASPECT = SW / SH;
@@ -46,7 +47,7 @@ const savedPlayer = store('player');
 let state = initialMenu({ players: playerNames(), player: savedPlayer && (savedPlayer === GUEST || scores.players[savedPlayer]) ? savedPlayer : null, settings: store('settings') ?? { magazine: null, reload: 8, muted: false } });
 state = { ...state, difficulty: difficultyOf(state.player) };
 setMuted(state.settings.muted);
-let run = null, puffs = [], mascot = { action: 'idle', since: 0 }, duckedAt = null, finishing = null, online = true;
+let run = null, puffs = [], mascot = { action: 'idle', since: 0 }, duckedAt = null, finishing = null, online = true, cameraOnline = true;
 
 function difficultyOf(name) { return (name && scores.players[name]?.difficulty) || store('guestDifficulty') || 'little'; }
 
@@ -64,13 +65,15 @@ function act(a) {
   else if (a.type === 'difficulty') { state = { ...state, difficulty: a.name }; if (state.player === GUEST || !state.player) store('guestDifficulty', a.name); else setDifficulty(state.player, a.name).then((d) => d && (scores = d)); }
   else if (a.type === 'settings') { store('settings', state.settings); setMuted(state.settings.muted); }
   else if (a.type === 'lineup') align.show();
+  else if (a.type === 'end') { if (run && finishing !== Infinity) { finishing = Infinity; finish(); } }
   else if (a.type === 'addPlayer') { $('addForm').hidden = false; $('newName').value = ''; $('newName').focus(); }
 }
 
 function startRun(a) {
   const d = preset(state.difficulty), opts = { capacity: state.settings.magazine, reloadSeconds: state.settings.reload };
-  run = a.mode === 'story' ? new StoryRun(journey, d, opts) : new PracticeRound(a.layout, d, { ...opts, seconds: 60 });
-  run.mode = a.mode; puffs = []; duckedAt = null; finishing = null; mascot = { action: 'idle', since: clock() };
+  run = a.mode === 'story' ? new StoryRun(journey, d, opts) : new PracticeRound(a.layout, d, { ...opts, seconds: state.settings.practiceTime === null ? null : 60 });
+  run.mode = a.mode; run.player = state.player ?? GUEST; run.difficulty = state.difficulty; // the result belongs to who started the run
+  puffs = []; duckedAt = null; finishing = null; mascot = { action: 'idle', since: clock() };
   play('whoosh');
 }
 
@@ -105,12 +108,13 @@ $('addForm').addEventListener('submit', async (e) => {
 
 // ---- Results
 async function finish() {
-  const res = run.results(), mode = run.mode, name = state.player ?? GUEST;
+  const res = run.results(), mode = run.mode, name = run.player, difficulty = run.difficulty;
   const result = mode === 'story'
     ? { score: res.total, fish: res.fish, accuracy: res.accuracy ?? 0, darts: res.darts, hits: res.hits }
     : { score: res.points, accuracy: res.accuracy ?? 0, darts: res.darts, hits: res.hits };
   dispatch({ type: 'finished' });
-  const { bests } = await saveResult(name, mode, state.difficulty, result);
+  $('results').innerHTML = '';
+  const { bests } = await saveResult(name, mode, difficulty, result);
   const best = (f) => (bests.includes(f) ? ' <span class="best">New best!</span>' : '');
   const pct = (a) => (a == null ? '–' : `${Math.round(a * 100)}%`);
   const cm = (u) => `${Math.round((u * venue.imageWidth) / SW * 100)} cm`;
@@ -119,7 +123,7 @@ async function finish() {
     : [['Score', res.points + best('score')], ['Hits', `${res.hits} of ${res.darts}`], ['Accuracy', pct(res.accuracy) + best('accuracy')],
       ...(res.averageOffset ? [['Bullseye darts land', `${cm(Math.abs(res.averageOffset.dx))} ${res.averageOffset.dx < 0 ? 'left' : 'right'}, ${cm(Math.abs(res.averageOffset.dy))} ${res.averageOffset.dy < 0 ? 'high' : 'low'}`]] : [])];
   $('results').innerHTML = `<h1>${mode === 'story' ? (res.fish >= journey.fish / 2 ? 'Fish saved!' : 'Phew, home at last!') : 'Practice done!'}</h1>
-    <div>${name}, ${PRESETS[state.difficulty].label}</div>
+    <div>${escapeHtml(name)}, ${PRESETS[difficulty].label}</div>
     <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
     <div class="row">${menuModel(state).map((i) => `<button data-id="${i.id}">${i.label}</button>`).join('')}</div>`;
   $('results').querySelectorAll('button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); dispatch({ type: 'choose', id: b.dataset.id }); }));
@@ -167,8 +171,9 @@ addEventListener('keydown', (e) => {
     return;
   }
   // In menus: the clicker's Next moves and Back chooses; on a keyboard, arrows and Tab move, Enter and Space choose.
-  if (cmd === 'next' || e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'Tab') { e.preventDefault(); dispatch({ type: 'next' }); }
-  else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); const n = menuModel(state).filter((i) => i.enabled).length; for (let i = 0; i < n - 1; i++) state = route(state, { type: 'next' }); showScreens(); }
+  if (cmd === 'next') { e.preventDefault(); dispatch({ type: 'next' }); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'Tab') { e.preventDefault(); dispatch({ type: 'move' }); }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); const n = menuModel(state).filter((i) => i.enabled).length; for (let i = 0; i < n - 1; i++) state = route(state, { type: 'move' }); showScreens(); }
   else if (cmd === 'back' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dispatch({ type: 'back' }); }
   else if (cmd === 'menu' || e.key === 'Escape') dispatch({ type: 'menu' });
 });
@@ -179,12 +184,13 @@ function say(text, error = false) { message = text; banner(error); }
 function banner() {
   const notes = [message];
   if (venue.source === 'cameras' && !online) notes.push('Camera offline — reconnecting');
+  if (venue.source === 'cameras' && online && !cameraOnline) notes.push('The camera stopped sending pictures — check its cable');
   if (fit && !fits(fit, innerWidth, innerHeight)) notes.push('Press F for full screen, so the picture lands on the tape marks');
   const text = notes.filter(Boolean).join('  ·  ');
   $('banner').textContent = text; $('banner').hidden = !text;
 }
 
-connect({ url: `ws://${location.host}/ws`, onHit: onCameraHit, onScreen: (s) => { if (!align.open) { fit = s; layout(); } }, onStatus: (s) => { online = s === 'online'; banner(); } });
+connect({ url: `ws://${location.host}/ws`, onHit: onCameraHit, onScreen: (s) => { if (!align.open) { fit = s; layout(); } }, onStatus: (s) => { online = s === 'online'; banner(); }, onCamera: (c) => { cameraOnline = c !== false; banner(); } });
 
 // ---- Drawing
 function outlined(text, x, y, size, align = 'left', fill = C.paper) {
@@ -231,14 +237,15 @@ function drawSnowbank(now) {
 }
 
 function drawHud(now) {
-  outlined(`${state.player ?? GUEST}`, 30, 40, 36);
+  outlined(run.player, 30, 40, 36);
   if (run.mode === 'story') {
     outlined(`Score ${run.points}`, 30, 90, 40, 'left', C.gold);
     outlined(`Fish ${run.fish}`, SW / 2, 40, 40, 'center');
     if (run.phase === 'travel') outlined(SCENE_TITLES[run.scene.backdrop] ?? '', SW / 2, SH / 2 - 80, 90, 'center', C.gold);
   } else {
     outlined(`Score ${run.points}`, 30, 90, 40, 'left', C.gold);
-    if (run.timeLeft !== null) outlined(`${Math.ceil(run.timeLeft)}`, SW / 2, 50, 64, 'center');
+    outlined(run.timeLeft === null ? 'Free play' : `${Math.ceil(run.timeLeft)}`, SW / 2, 50, run.timeLeft === null ? 44 : 64, 'center');
+    if (run.darts) outlined(`Accuracy ${Math.round((run.hits / run.darts) * 100)}%`, 30, 140, 34);
     for (const m of run.marks.slice(-30)) { ctx.fillStyle = m.kind === 'miss' ? 'rgba(27,20,16,0.5)' : C.ink; ctx.beginPath(); ctx.arc(m.x, m.y, 7, 0, Math.PI * 2); ctx.fill(); }
   }
   if (run.ammo.capacity !== null) drawDarts(SW - 40, 50, run.ammo.left, run.ammo.capacity);
