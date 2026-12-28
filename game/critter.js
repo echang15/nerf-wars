@@ -68,9 +68,10 @@ export class Critter {
     }
   }
 
-  /** A dart at time t. Returns { points, recovered } or null if the critter can't be hit now. */
-  hit(t) {
-    if (!this.hittable) return null;
+  /** A dart at time t. Returns { points, recovered } or null if the critter can't be hit now.
+   * seen: the dart was aimed at the critter while it showed (it may have ducked behind cover since). */
+  hit(t, seen = false) {
+    if (!this.hittable && !(seen && this.state === 'hide')) return null;
     this.hp--;
     if (this.hp > 0) { this.flinchUntil = this.now + FLINCH; return { points: POINTS.flinch, recovered: false }; }
     let points = POINTS.bonk;
