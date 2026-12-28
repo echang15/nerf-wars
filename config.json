@@ -1,0 +1,7 @@
+{
+  "venue": { "shooter_to_tarp_ft": 6.0, "image_width_ft": 8.0, "image_height_ft": 4.5, "image_bottom_ft": 1.0 },
+  "display_lag_ms": 60,
+  "cameras": { "tarp": { "index": 0, "width": 1280, "height": 720, "fps": 120, "exposure": -10 } },
+  "tracking": { "threshold": 45, "min_area_px": 8, "max_area_px": 900, "min_travel_ft": 0.5 },
+  "port": 8000
+}
