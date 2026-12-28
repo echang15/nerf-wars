@@ -7,9 +7,8 @@ import { initialMenu, menuModel, route } from './menu.js';
 import { createAlign } from './align.js';
 import { play, setMuted } from './audio.js';
 import { loadScores, addPlayer, setDifficulty, saveResult, GUEST } from './players.js';
-import { preset, PRESETS } from './difficulty.js';
-import { StoryRun } from './story.js';
-import { PracticeRound } from './practice.js';
+import { PRESETS } from './difficulty.js';
+import { newRun } from './session.js';
 import { journey } from './levels/journey.js';
 import { BACKDROPS, drawBackdrop } from './backdrops.js';
 import { PILE } from './level.js';
@@ -70,9 +69,7 @@ function act(a) {
 }
 
 function startRun(a) {
-  const d = preset(state.difficulty), opts = { capacity: state.settings.magazine, reloadSeconds: state.settings.reload };
-  run = a.mode === 'story' ? new StoryRun(journey, d, opts) : new PracticeRound(a.layout, d, { ...opts, seconds: state.settings.practiceTime === null ? null : 60 });
-  run.mode = a.mode; run.player = state.player ?? GUEST; run.difficulty = state.difficulty; // the result belongs to who started the run
+  run = newRun(a, { player: state.player ?? GUEST, difficulty: state.difficulty, settings: state.settings });
   puffs = []; duckedAt = null; finishing = null; mascot = { action: 'idle', since: clock() };
   play('whoosh');
 }
@@ -108,7 +105,7 @@ $('addForm').addEventListener('submit', async (e) => {
 
 // ---- Results
 async function finish() {
-  const res = run.results(), mode = run.mode, name = run.player, difficulty = run.difficulty;
+  const res = run.results(), mode = run.mode, { player: name, difficulty } = run.owner;
   const result = mode === 'story'
     ? { score: res.total, fish: res.fish, accuracy: res.accuracy ?? 0, darts: res.darts, hits: res.hits }
     : { score: res.points, accuracy: res.accuracy ?? 0, darts: res.darts, hits: res.hits };
@@ -237,7 +234,7 @@ function drawSnowbank(now) {
 }
 
 function drawHud(now) {
-  outlined(run.player, 30, 40, 36);
+  outlined(run.owner.player, 30, 40, 36);
   if (run.mode === 'story') {
     outlined(`Score ${run.points}`, 30, 90, 40, 'left', C.gold);
     outlined(`Fish ${run.fish}`, SW / 2, 40, 40, 'center');
