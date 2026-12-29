@@ -4,7 +4,7 @@ Characters, props, and painted backdrops use illustrated PNG/WebP arcade art in 
 
 ## The look
 
-Classic cartoon arcade (Point Blank / Cuphead / Sega arcade aesthetic): vibrant cel-shaded illustrations, bold espresso-brown ink outlines (`#1b1410`), glossy arcade highlights, squash-and-stretch puppet rigs, and slapstick VFX.
+Hand-crocheted amigurumi meets classic cartoon arcade: cozy staggered yarn-stitch textures, plush silhouettes, glossy black safety-button eyes, bold espresso-brown ink outlines (`#1b1410`), vibrant cel shading, squash-and-stretch puppet rigs, and slapstick VFX.
 All characters are **original**. Don't copy Chilly Willy or any other existing cartoon character.
 Nothing gory: a hit critter sees stars, loses a few feathers, squashes and tumbles away.
 

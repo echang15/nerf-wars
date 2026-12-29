@@ -25,7 +25,7 @@ Penpen the penguin guards a bucket of fish from mischievous arctic critters acro
 
 <p align="center">
   <img src="docs/screenshots/cast.png" alt="Full cast of Penpen Defense characters and props" width="85%"><br>
-  <sub><b>The Cast</b> — Original cel-shaded cartoon arcade sprites with articulated puppet rigs</sub>
+  <sub><b>The Cast</b> — Original hand-crocheted amigurumi cartoon arcade sprites with articulated puppet rigs</sub>
 </p>
 
 ## Play Right Now
