@@ -67,6 +67,7 @@ setMuted(state.settings.muted);
 let run = null, puffs = [], particles = [], mascot = { action: 'idle', since: 0 }, duckedAt = null, finishing = null, online = true, cameraOnline = true;
 let shake = { amp: 0, since: 0 }, scorePopAt = -10, fishPulseAt = -10, bucketJostleAt = -10;
 let intro = { since: 0, nextCue: 0 };
+let hitStreak = 0, lastHitAt = -10, lastShotX = SW / 2, lastCountdownSec = null;
 let touchMode = (navigator.maxTouchPoints ?? 0) > 0 || 'ontouchstart' in window;
 const PAUSE_ONLY = new Set(['resume', 'end', 'quit']);
 
@@ -105,9 +106,17 @@ function difficultyOf(name) { return (name && scores.players[name]?.difficulty) 
 
 // ---- Menus
 function dispatch(event) {
+  const prevScreen = state.screen, prevFocus = state.focus;
   state = route(state, event);
   const a = state.action;
   if (a) act(a);
+  if (event.type === 'move' || (event.type === 'next' && state.screen === prevScreen && state.focus !== prevFocus)) {
+    play('uiMove');
+  } else if (event.type === 'menu' || event.type === 'skip' || (event.type === 'choose' && event.id === 'back')) {
+    play('uiBack');
+  } else if ((event.type === 'choose' || (event.type === 'back' && prevScreen !== 'playing')) && a?.type !== 'start' && a?.type !== 'intro') {
+    play('uiSelect');
+  }
   showScreens();
 }
 
@@ -126,7 +135,8 @@ function act(a) {
 function startRun(a) {
   run = newRun(a, { player: state.player ?? GUEST, difficulty: state.difficulty, settings: state.settings });
   puffs = []; particles = []; duckedAt = null; finishing = null; mascot = { action: 'idle', since: clock() };
-  play('whoosh');
+  hitStreak = 0; lastHitAt = -10; lastCountdownSec = null;
+  if (a.mode !== 'story') play('whoosh');
 }
 
 const TITLES = { main: 'Penpen Defense', players: "Who's Shooting?", difficulty: 'How Hard?', settings: 'Settings' };
@@ -192,12 +202,16 @@ function shoot(point, t) {
   const r = run.shoot(point, t);
   if (r.kind === 'ignored') return;
   const now = clock();
+  lastShotX = point.x;
   if (run.ammo.ducked && duckedAt === null) { duckedAt = now; mascot = { action: 'duck', since: now }; }
   puffs.push({ ...point, t: now, kind: r.kind, points: r.points, ring: r.ring });
   spawnHitParticles(point.x, point.y, r.kind);
   if (r.kind === 'miss') {
-    play('plop');
+    hitStreak = 0;
+    play('plop', { x: point.x });
   } else {
+    hitStreak = now - lastHitAt < 2.2 ? hitStreak + 1 : 1;
+    lastHitAt = now;
     scorePopAt = now;
     triggerShake(r.points >= 100 ? 11 : 6);
   }
@@ -270,7 +284,7 @@ addEventListener('keydown', (e) => {
   }
   if (cmd === 'next') { e.preventDefault(); dispatch({ type: 'next' }); }
   else if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'Tab') { e.preventDefault(); dispatch({ type: 'move' }); }
-  else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); const n = menuModel(state).filter((i) => i.enabled).length; for (let i = 0; i < n - 1; i++) state = route(state, { type: 'move' }); showScreens(); }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); const n = menuModel(state).filter((i) => i.enabled).length; for (let i = 0; i < n - 1; i++) state = route(state, { type: 'move' }); play('uiMove'); showScreens(); }
   else if (cmd === 'back' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dispatch({ type: 'back' }); }
   else if (cmd === 'menu' || e.key === 'Escape') dispatch({ type: 'menu' });
 });
@@ -660,11 +674,18 @@ function frame() {
   if (run && state.screen === 'playing' && !align.open) {
     run.update(dt, now);
     for (const ev of run.takeEvents()) {
-      const sound = { bonk: 'bonk', flinch: 'boing', recovered: 'slide', stolen: 'stolen', empty: 'empty', travel: 'whoosh', done: 'cheer', ring: 'ring', cutout: 'bonk' }[ev.type];
-      if (sound) play(sound);
+      const sound = { bonk: 'bonk', flinch: 'boing', recovered: 'slide', stolen: 'stolen', empty: 'empty', travel: 'whoosh', done: 'cheer', ring: 'ring', cutout: 'cutout' }[ev.type];
+      if (sound) play(sound, { kind: ev.kind, x: ev.x ?? lastShotX, ring: ev.ring, combo: hitStreak });
       if (ev.type === 'bonk' || ev.type === 'recovered' || ev.type === 'ring') mascot = { action: 'cheer', since: now };
       if (ev.type === 'recovered') { fishPulseAt = now; bucketJostleAt = now; }
       if (ev.type === 'stolen') { mascot = { action: 'worried', since: now }; fishPulseAt = now; bucketJostleAt = now; triggerShake(8); }
+    }
+    if (run.mode === 'practice' && run.timeLeft !== null && !run.done) {
+      const sec = Math.ceil(run.timeLeft);
+      if (sec <= 5 && sec >= 1 && sec !== lastCountdownSec) {
+        lastCountdownSec = sec;
+        play('tick', { last: sec === 1 });
+      }
     }
     const over = run.mode === 'story' ? run.phase === 'done' : run.done;
     if (over && finishing === null) finishing = now;
