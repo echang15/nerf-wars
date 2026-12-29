@@ -6,7 +6,7 @@ import { connect } from './net.js';
 import { initialMenu, menuModel, route } from './menu.js';
 import { createAlign } from './align.js';
 import { play, setMuted } from './audio.js';
-import { loadScores, addPlayer, setDifficulty, saveResult, GUEST } from './players.js';
+import { loadScores, addPlayer, setDifficulty, saveResult, setLocalMode, GUEST } from './players.js';
 import { PRESETS } from './difficulty.js';
 import { newRun } from './session.js';
 import { journey } from './levels/journey.js';
@@ -26,7 +26,20 @@ const escapeHtml = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 
 preload();
 
-const venue = await fetch('/api/venue').then((r) => r.json());
+const DEMO_VENUE = { imageWidth: 2.4, imageHeight: 1.35, imageBottom: 0.5, displayLag: 0.06, screen: null, source: 'demo' };
+async function loadVenue() {
+  try {
+    const r = await fetch('/api/venue');
+    if (!r.ok) throw new Error(r.statusText);
+    const data = await r.json();
+    if (data && typeof data.imageWidth === 'number') return data;
+  } catch { /* static demo (e.g. GitHub Pages) */ }
+  setLocalMode(true);
+  return { ...DEMO_VENUE, screen: store('demoScreen') };
+}
+
+const venue = await loadVenue();
+const isDemo = venue.source === 'demo';
 const { w: SW, h: SH } = stageSize(venue), ASPECT = SW / SH;
 const canvas = $('view'), ctx = canvas.getContext('2d');
 const SCENE_TITLES = { shore: 'The Shore', fishingHole: 'The Fishing Hole', woods: 'The Snowy Woods', village: 'The Igloo Village', iceberg: 'The Big Iceberg' };
@@ -46,7 +59,8 @@ addEventListener('resize', layout);
 let scores = await loadScores();
 const playerNames = () => Object.keys(scores.players);
 const savedPlayer = store('player');
-let state = initialMenu({ players: playerNames(), player: savedPlayer && (savedPlayer === GUEST || scores.players[savedPlayer]) ? savedPlayer : null, settings: store('settings') ?? { magazine: null, reload: 8, muted: false } });
+const initialPlayer = savedPlayer && (savedPlayer === GUEST || scores.players[savedPlayer]) ? savedPlayer : (isDemo ? GUEST : null);
+let state = initialMenu({ players: playerNames(), player: initialPlayer, settings: store('settings') ?? { magazine: null, reload: 8, muted: false } });
 state = { ...state, difficulty: difficultyOf(state.player) };
 setMuted(state.settings.muted);
 let run = null, puffs = [], particles = [], mascot = { action: 'idle', since: 0 }, duckedAt = null, finishing = null, online = true, cameraOnline = true;
@@ -113,6 +127,7 @@ const TITLES = { main: 'Penpen Defense', players: "Who's Shooting?", difficulty:
 function showScreens() {
   const menu = TITLES[state.screen] !== undefined;
   $('menu').hidden = !menu; $('results').hidden = state.screen !== 'results';
+  $('stage').classList.toggle('playing', state.screen === 'playing');
   if (menu) {
     $('menuTitle').textContent = TITLES[state.screen];
     const enabled = menuModel(state).filter((i) => i.enabled), focusId = enabled[state.focus]?.id;
@@ -195,7 +210,10 @@ function reload() {
 }
 
 // ---- Keys and clicker
-const align = createAlign({ aspect: ASPECT, getFit: () => fit, setFit: (f) => { fit = f; layout(); }, save: (f) => fetch('/api/screen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f ?? { quad: null }) }), say });
+const saveScreen = (f) => (isDemo
+  ? Promise.resolve(store('demoScreen', f ?? null))
+  : fetch('/api/screen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f ?? { quad: null }) }));
+const align = createAlign({ aspect: ASPECT, getFit: () => fit, setFit: (f) => { fit = f; layout(); }, save: saveScreen, say });
 
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') { if (e.key === 'Escape') $('addForm').hidden = true; return; }
@@ -228,7 +246,10 @@ function banner() {
   $('banner').textContent = text; $('banner').hidden = !text;
 }
 
-connect({ url: `ws://${location.host}/ws`, onHit: onCameraHit, onScreen: (s) => { if (!align.open) { fit = s; layout(); } }, onStatus: (s) => { online = s === 'online'; banner(); }, onCamera: (c) => { cameraOnline = c !== false; banner(); } });
+if (!isDemo) {
+  const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+  connect({ url: `${wsProto}://${location.host}/ws`, onHit: onCameraHit, onScreen: (s) => { if (!align.open) { fit = s; layout(); } }, onStatus: (s) => { online = s === 'online'; banner(); }, onCamera: (c) => { cameraOnline = c !== false; banner(); } });
+}
 
 // ---- Arcade Drawing Helpers
 function arcadeText(text, x, y, size, align = 'left', topCol = '#fff6cf', botCol = '#ffd038') {
