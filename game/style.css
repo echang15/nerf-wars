@@ -21,12 +21,11 @@ html, body {
   color: #fff8e6;
   background: radial-gradient(circle at 50% 45%, rgba(20, 14, 10, 0.32) 0%, rgba(16, 12, 18, 0.72) 100%);
 }
-#menu[hidden], #results[hidden], #banner[hidden], #addForm[hidden], #hudMenu[hidden] { display: none; }
+#menu[hidden], #results[hidden], #banner[hidden], #addForm[hidden], #hudMenu[hidden], #skipIntro[hidden] { display: none; }
 
-/* On-screen Menu / Pause HUD button during active play */
-#hudMenu {
+/* On-screen Menu / Pause & Skip Intro HUD buttons */
+#hudMenu, #skipIntro {
   position: absolute;
-  top: calc(16 * var(--u));
   right: calc(20 * var(--u));
   z-index: 1;
   font-size: calc(26 * var(--u));
@@ -39,7 +38,9 @@ html, body {
     inset 0 calc(2.5 * var(--u)) 0 rgba(255, 232, 150, 0.45),
     0 calc(6 * var(--u)) 0 #1b1410;
 }
-#hudMenu:hover, #hudMenu:active {
+#hudMenu { top: calc(16 * var(--u)); }
+#skipIntro { bottom: calc(20 * var(--u)); }
+#hudMenu:hover, #hudMenu:active, #skipIntro:hover, #skipIntro:active {
   background: linear-gradient(180deg, #fff07a 0%, #ffc229 55%, #f08d16 100%);
   color: #1b1410;
 }

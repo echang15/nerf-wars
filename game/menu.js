@@ -15,7 +15,7 @@ export function menuModel(s) {
     case 'main': return [
       item('resume', 'Resume', s.paused), item('end', 'End and see results', s.paused), item('quit', 'Quit game', s.paused), item('story', 'Story'),
       ...Object.entries(LAYOUT_LABELS).map(([k, l]) => item(`practice:${k}`, `Practice: ${l.toLowerCase()}`)),
-      item('players', `Who's shooting: ${s.player ?? 'nobody yet'}`), item('difficulty', `Difficulty: ${PRESETS[s.difficulty]?.label ?? PRESETS.little.label}`), item('settings', 'Settings')];
+      item('players', `Who's shooting: ${s.player ?? 'nobody yet'}`), item('difficulty', `Difficulty: ${PRESETS[s.difficulty]?.label ?? PRESETS.little.label}`), item('settings', 'Settings'), item('intro', 'Watch intro')];
     case 'players': return [...s.players.map((n) => item(`player:${n}`, n)), item('player:Guest', 'Guest'), item('add', 'Add a player'), item('back', 'Back', !!s.player)];
     case 'difficulty': return [...Object.entries(PRESETS).map(([k, p]) => item(`difficulty:${k}`, p.label)), item('back', 'Back')];
     case 'settings': return [
@@ -41,6 +41,7 @@ function choose(s, id) {
     case 'players': return go(s, 'players');
     case 'difficulty': return arg ? go(s, 'main', { paused: false, action: { type: 'difficulty', name: arg } }) : go(s, 'difficulty');
     case 'settings': return go(s, 'settings');
+    case 'intro': return go(s, 'intro', { action: { type: 'intro' } });
     case 'player': return go(s, 'main', { player: arg, paused: false, action: { type: 'player', name: arg } });
     case 'add': return { ...s, action: { type: 'addPlayer' } };
     case 'back': case 'menu': return go(s, 'main');
@@ -56,6 +57,10 @@ function choose(s, id) {
 }
 
 export function route(s, event) {
+  if (s.screen === 'intro') {
+    if (event.type === 'skip' || event.type === 'done' || event.type === 'back' || event.type === 'next' || event.type === 'menu') return go(s, 'main');
+    return s;
+  }
   const enabled = menuModel(s).filter((i) => i.enabled);
   switch (event.type) {
     case 'next': if (s.screen === 'results') return choose({ ...s, action: null }, 'nextPlayer'); // the clicker's Next hands over in one press

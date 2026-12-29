@@ -122,3 +122,11 @@ test('the clicker\'s Next on the results screen hands over straight away; arrow 
   assert.equal(moved.screen, 'results');
   assert.equal(focused(moved), 'menu');
 });
+
+test('Watch intro enters the intro screen and skip or done returns to main', () => {
+  let s = route(base(), { type: 'choose', id: 'intro' });
+  assert.equal(s.screen, 'intro');
+  assert.deepEqual(s.action, { type: 'intro' });
+  assert.equal(route(s, { type: 'skip' }).screen, 'main');
+  assert.equal(route(s, { type: 'done' }).screen, 'main');
+});

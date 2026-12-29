@@ -18,6 +18,7 @@ import { preload, drawSprite } from './assets.js';
 import penpen from './art/penpen.js';
 import fishpile from './art/fishpile.js';
 import snowbank from './art/snowbank.js';
+import { drawIntro, INTRO_DURATION, INTRO_CUES } from './intro.js';
 
 const $ = (id) => document.getElementById(id);
 const store = (k, v) => { try { return v === undefined ? JSON.parse(localStorage.getItem('penpen.' + k)) : localStorage.setItem('penpen.' + k, JSON.stringify(v)); } catch { return null; } };
@@ -65,6 +66,7 @@ state = { ...state, difficulty: difficultyOf(state.player) };
 setMuted(state.settings.muted);
 let run = null, puffs = [], particles = [], mascot = { action: 'idle', since: 0 }, duckedAt = null, finishing = null, online = true, cameraOnline = true;
 let shake = { amp: 0, since: 0 }, scorePopAt = -10, fishPulseAt = -10, bucketJostleAt = -10;
+let intro = { since: 0, nextCue: 0 };
 let touchMode = (navigator.maxTouchPoints ?? 0) > 0 || 'ontouchstart' in window;
 const PAUSE_ONLY = new Set(['resume', 'end', 'quit']);
 
@@ -117,6 +119,7 @@ function act(a) {
   else if (a.type === 'lineup') align.show();
   else if (a.type === 'end') { if (run && finishing !== Infinity) { finishing = Infinity; finish(); } }
   else if (a.type === 'quit') { run = null; puffs = []; particles = []; duckedAt = null; finishing = null; mascot = { action: 'idle', since: clock() }; }
+  else if (a.type === 'intro') { intro = { since: clock(), nextCue: 0 }; }
   else if (a.type === 'addPlayer') { $('addForm').hidden = false; $('newName').value = ''; $('newName').focus(); }
 }
 
@@ -131,6 +134,7 @@ function showScreens() {
   const menu = TITLES[state.screen] !== undefined;
   $('menu').hidden = !menu; $('results').hidden = state.screen !== 'results';
   $('hudMenu').hidden = state.screen !== 'playing';
+  $('skipIntro').hidden = state.screen !== 'intro';
   $('stage').classList.toggle('playing', state.screen === 'playing');
   if (menu) {
     $('menuTitle').textContent = TITLES[state.screen];
@@ -207,10 +211,17 @@ $('hudMenu').addEventListener('click', (e) => {
   if (state.screen === 'playing' && !align.open) dispatch({ type: 'menu' });
 });
 
+$('skipIntro').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('skipIntro').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (state.screen === 'intro') dispatch({ type: 'skip' });
+});
+
 let ammoTrayRect = null;
 $('stage').addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch') touchMode = true;
   else if (e.pointerType === 'mouse') touchMode = false;
+  if (state.screen === 'intro' && !align.open) { dispatch({ type: 'skip' }); return; }
   if (state.screen !== 'playing' || !picture || align.open) return;
   const now = clock();
   const [u, v] = picture.at(e.clientX, e.clientY);
@@ -251,6 +262,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); return; }
   if (e.key === 'l' || e.key === 'L') { align.show(); return; }
   if (e.key === 'm' || e.key === 'M') { state = { ...state, settings: { ...state.settings, muted: !state.settings.muted } }; act({ type: 'settings' }); showScreens(); return; }
+  if (state.screen === 'intro') { e.preventDefault(); dispatch({ type: 'skip' }); return; }
   if (state.screen === 'playing') {
     if (cmd === 'next' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); reload(); }
     else if (cmd === 'back' || cmd === 'menu' || e.key === 'Escape') dispatch({ type: 'menu' });
@@ -594,6 +606,10 @@ function drawVignette() {
 function render(now) {
   const k = canvas.width / SW;
   ctx.setTransform(k, 0, 0, k, 0, 0);
+  if (state.screen === 'intro') {
+    drawIntro(ctx, now - intro.since, SW, SH);
+    return;
+  }
   // Screen shake transform during active play
   const shakeAge = now - shake.since;
   if (shake.amp > 0 && shakeAge < 0.22) {
@@ -633,6 +649,14 @@ let last = clock();
 function frame() {
   const now = clock(), dt = Math.min(0.05, now - last);
   last = now;
+  if (state.screen === 'intro' && !align.open) {
+    const t = now - intro.since;
+    while (intro.nextCue < INTRO_CUES.length && INTRO_CUES[intro.nextCue].at <= t) {
+      play(INTRO_CUES[intro.nextCue].sound);
+      intro.nextCue++;
+    }
+    if (t >= INTRO_DURATION) dispatch({ type: 'done' });
+  }
   if (run && state.screen === 'playing' && !align.open) {
     run.update(dt, now);
     for (const ev of run.takeEvents()) {

@@ -7,6 +7,8 @@ Penpen the penguin guards a bucket of fish from mischievous arctic critters acro
 <p align="center">
   <a href="https://echang15.github.io/nerf-wars/"><strong>▶ Play Live Browser Demo</strong></a>
   &nbsp;&middot;&nbsp;
+  <a href="https://echang15.github.io/nerf-wars/intro.html"><strong>Watch Animated Intro</strong></a>
+  &nbsp;&middot;&nbsp;
   <a href="https://echang15.github.io/nerf-wars/art.html"><strong>View Character &amp; Art Showcase</strong></a>
   &nbsp;&middot;&nbsp;
   <a href="https://echang15.github.io/nerf-wars/art.html?hits"><strong>Inspect Hitboxes</strong></a>
@@ -46,6 +48,7 @@ Pick who's shooting, then choose **Story** or a **Practice** layout from the mai
 - **Story Mode:** Travel with Penpen across five painted winter stages — *The Shore*, *The Fishing Hole*, *The Snowy Woods*, *The Igloo Village*, and *The Big Iceberg*. Gulls, seals, foxes, and puffins sneak between cover to swipe fish from Penpen's bucket, leading up to a multi-hit showdown with **King Pelican**. Bonk a critter carrying a fish and it hops right back into the bucket! There's no game over: your final score combines the fish you kept and the critters you bonked.
 - **Practice Mode:** Classic carnival shooting gallery with still bullseyes, swinging/sliding targets, and pop-up critter cutouts for 60 seconds or free play. Results report your average dart offset from bullseye center (handy for verifying projector/camera alignment).
 - **Darts per magazine** (*Settings*): Match your Nerf blaster's magazine size. When empty, Penpen ducks behind a snowbank so critters can't steal while you reload; press **Space** (or **Next** on a presentation clicker) once reloaded.
+- **Animated Intro:** Choose **Watch intro** from the main menu, open [intro.html](https://echang15.github.io/nerf-wars/intro.html), or play the rendered HD video at [`docs/penpen-intro.mp4`](docs/penpen-intro.mp4) to see crocheted Penpen waddling through his snowy world, dodging critters, and bonking a fish-thief gull.
 - **Difficulty presets:** *Little kid*, *Big kid*, or *Grown-up*. Each player keeps their own difficulty and personal bests per mode.
 
 ## Controls
