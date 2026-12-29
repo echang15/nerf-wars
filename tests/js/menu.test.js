@@ -104,6 +104,17 @@ test('a paused run can be ended to see its results', () => {
   assert.ok(!menuModel(route(base(), { type: 'next' })).find((i) => i.id === 'end').enabled, 'only while paused');
 });
 
+test('a paused run can be quit back to the main menu', () => {
+  assert.ok(!menuModel(base()).find((i) => i.id === 'quit').enabled, 'only while paused');
+  let s = route(route(base(), { type: 'back' }), { type: 'menu' });
+  assert.ok(menuModel(s).find((i) => i.id === 'quit').enabled);
+  s = route(s, { type: 'choose', id: 'quit' });
+  assert.equal(s.screen, 'main');
+  assert.equal(s.paused, false);
+  assert.deepEqual(s.action, { type: 'quit' });
+  assert.equal(focused(s), 'story');
+});
+
 test('the clicker\'s Next on the results screen hands over straight away; arrow keys only move', () => {
   const r = route(route(base(), { type: 'back' }), { type: 'finished' });
   assert.equal(route(r, { type: 'next' }).screen, 'players');

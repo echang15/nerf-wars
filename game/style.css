@@ -21,12 +21,33 @@ html, body {
   color: #fff8e6;
   background: radial-gradient(circle at 50% 45%, rgba(20, 14, 10, 0.32) 0%, rgba(16, 12, 18, 0.72) 100%);
 }
-#menu[hidden], #results[hidden], #banner[hidden], #addForm[hidden] { display: none; }
+#menu[hidden], #results[hidden], #banner[hidden], #addForm[hidden], #hudMenu[hidden] { display: none; }
+
+/* On-screen Menu / Pause HUD button during active play */
+#hudMenu {
+  position: absolute;
+  top: calc(16 * var(--u));
+  right: calc(20 * var(--u));
+  z-index: 1;
+  font-size: calc(26 * var(--u));
+  padding: calc(10 * var(--u)) calc(24 * var(--u));
+  border-radius: calc(20 * var(--u));
+  border: calc(5 * var(--u)) solid #1b1410;
+  background: linear-gradient(180deg, rgba(46, 33, 28, 0.92) 0%, rgba(24, 17, 16, 0.95) 100%);
+  color: #ffe89e;
+  box-shadow:
+    inset 0 calc(2.5 * var(--u)) 0 rgba(255, 232, 150, 0.45),
+    0 calc(6 * var(--u)) 0 #1b1410;
+}
+#hudMenu:hover, #hudMenu:active {
+  background: linear-gradient(180deg, #fff07a 0%, #ffc229 55%, #f08d16 100%);
+  color: #1b1410;
+}
 
 /* Marquee arcade logo title */
 #menu h1, #results h1 {
-  margin: 0 0 calc(4 * var(--u));
-  font-size: calc(76 * var(--u));
+  margin: 0 0 calc(2 * var(--u));
+  font-size: calc(70 * var(--u));
   font-weight: 900;
   text-transform: uppercase;
   letter-spacing: calc(3 * var(--u));
@@ -44,10 +65,10 @@ html, body {
 #items {
   display: flex;
   flex-direction: column;
-  gap: calc(9 * var(--u));
+  gap: calc(8 * var(--u));
   align-items: stretch;
   min-width: calc(440 * var(--u));
-  padding: calc(18 * var(--u)) calc(26 * var(--u));
+  padding: calc(16 * var(--u)) calc(24 * var(--u));
   border-radius: calc(28 * var(--u));
   border: calc(6 * var(--u)) solid #1b1410;
   background: linear-gradient(180deg, rgba(35, 25, 22, 0.86) 0%, rgba(22, 16, 15, 0.92) 100%);
@@ -62,9 +83,9 @@ button {
   position: relative;
   font: inherit;
   font-weight: 900;
-  font-size: calc(28 * var(--u));
+  font-size: calc(26 * var(--u));
   letter-spacing: calc(0.8 * var(--u));
-  padding: calc(7 * var(--u)) calc(32 * var(--u));
+  padding: calc(6 * var(--u)) calc(30 * var(--u));
   border: calc(4.5 * var(--u)) solid #1b1410;
   border-radius: calc(40 * var(--u));
   background: linear-gradient(180deg, #fffdf7 0%, #f5ebd4 60%, #e5d2ad 100%);

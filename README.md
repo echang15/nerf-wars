@@ -50,13 +50,13 @@ Pick who's shooting, then choose **Story** or a **Practice** layout from the mai
 
 ## Controls
 
-| Keyboard | Presentation Clicker | Action |
+| Keyboard / Mouse / Touch | Presentation Clicker | Action |
 |---|---|---|
 | Arrows / `Tab` | Next | Move menu highlight |
 | `Enter` / `Space` | Back | Choose menu item |
 | Click / Tap | *(real Nerf darts)* | Shoot |
-| `Space` / `Enter` | Next | Reload during play |
-| `Esc` | Back | Pause / open menu |
+| `Space` / `Enter` / Tap screen (touch) | Next | Reload during play |
+| `Esc` / **Menu** button | Back | Pause, end run, or quit to menu |
 | `F` | | Toggle full screen |
 | `L` | | Line up the picture with tarp tape marks |
 | `M` | | Sound on / off |

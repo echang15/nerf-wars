@@ -13,7 +13,7 @@ export function menuModel(s) {
   const item = (id, label, enabled = true) => ({ id, label, enabled });
   switch (s.screen) {
     case 'main': return [
-      item('resume', 'Resume', s.paused), item('end', 'End and see results', s.paused), item('story', 'Story'),
+      item('resume', 'Resume', s.paused), item('end', 'End and see results', s.paused), item('quit', 'Quit game', s.paused), item('story', 'Story'),
       ...Object.entries(LAYOUT_LABELS).map(([k, l]) => item(`practice:${k}`, `Practice: ${l.toLowerCase()}`)),
       item('players', `Who's shooting: ${s.player ?? 'nobody yet'}`), item('difficulty', `Difficulty: ${PRESETS[s.difficulty]?.label ?? PRESETS.little.label}`), item('settings', 'Settings')];
     case 'players': return [...s.players.map((n) => item(`player:${n}`, n)), item('player:Guest', 'Guest'), item('add', 'Add a player'), item('back', 'Back', !!s.player)];
@@ -35,6 +35,7 @@ function choose(s, id) {
   switch (kind) {
     case 'resume': return go(s, 'playing', { paused: false, action: { type: 'resume' } });
     case 'end': return go(s, 'playing', { paused: false, action: { type: 'end' } });
+    case 'quit': return go(s, 'main', { paused: false, action: { type: 'quit' } });
     case 'story': return go(s, 'playing', { paused: false, last: { type: 'start', mode: 'story' }, action: { type: 'start', mode: 'story' } });
     case 'practice': { const a = { type: 'start', mode: 'practice', layout: arg }; return go(s, 'playing', { paused: false, last: a, action: a }); }
     case 'players': return go(s, 'players');

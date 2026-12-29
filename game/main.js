@@ -65,6 +65,8 @@ state = { ...state, difficulty: difficultyOf(state.player) };
 setMuted(state.settings.muted);
 let run = null, puffs = [], particles = [], mascot = { action: 'idle', since: 0 }, duckedAt = null, finishing = null, online = true, cameraOnline = true;
 let shake = { amp: 0, since: 0 }, scorePopAt = -10, fishPulseAt = -10, bucketJostleAt = -10;
+let touchMode = (navigator.maxTouchPoints ?? 0) > 0 || 'ontouchstart' in window;
+const PAUSE_ONLY = new Set(['resume', 'end', 'quit']);
 
 function triggerShake(amp = 10) { shake = { amp, since: clock() }; }
 
@@ -114,6 +116,7 @@ function act(a) {
   else if (a.type === 'settings') { store('settings', state.settings); setMuted(state.settings.muted); }
   else if (a.type === 'lineup') align.show();
   else if (a.type === 'end') { if (run && finishing !== Infinity) { finishing = Infinity; finish(); } }
+  else if (a.type === 'quit') { run = null; puffs = []; particles = []; duckedAt = null; finishing = null; mascot = { action: 'idle', since: clock() }; }
   else if (a.type === 'addPlayer') { $('addForm').hidden = false; $('newName').value = ''; $('newName').focus(); }
 }
 
@@ -127,6 +130,7 @@ const TITLES = { main: 'Penpen Defense', players: "Who's Shooting?", difficulty:
 function showScreens() {
   const menu = TITLES[state.screen] !== undefined;
   $('menu').hidden = !menu; $('results').hidden = state.screen !== 'results';
+  $('hudMenu').hidden = state.screen !== 'playing';
   $('stage').classList.toggle('playing', state.screen === 'playing');
   if (menu) {
     $('menuTitle').textContent = TITLES[state.screen];
@@ -134,6 +138,7 @@ function showScreens() {
     $('items').replaceChildren(...menuModel(state).map((i) => {
       const b = document.createElement('button');
       b.textContent = i.label; b.disabled = !i.enabled; b.classList.toggle('focus', i.id === focusId);
+      if (PAUSE_ONLY.has(i.id) && !i.enabled) b.hidden = true;
       b.addEventListener('click', (e) => { e.stopPropagation(); dispatch({ type: 'choose', id: i.id }); });
       return b;
     }));
@@ -183,6 +188,7 @@ function shoot(point, t) {
   const r = run.shoot(point, t);
   if (r.kind === 'ignored') return;
   const now = clock();
+  if (run.ammo.ducked && duckedAt === null) { duckedAt = now; mascot = { action: 'duck', since: now }; }
   puffs.push({ ...point, t: now, kind: r.kind, points: r.points, ring: r.ring });
   spawnHitParticles(point.x, point.y, r.kind);
   if (r.kind === 'miss') {
@@ -195,16 +201,39 @@ function shoot(point, t) {
 
 function onCameraHit({ x, y, age }) { shoot(tarpToStage(venue, x, y), clock() - age - venue.displayLag); }
 
+$('hudMenu').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('hudMenu').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (state.screen === 'playing' && !align.open) dispatch({ type: 'menu' });
+});
+
+let ammoTrayRect = null;
 $('stage').addEventListener('pointerdown', (e) => {
-  if (state.screen !== 'playing' || !picture) return;
+  if (e.pointerType === 'touch') touchMode = true;
+  else if (e.pointerType === 'mouse') touchMode = false;
+  if (state.screen !== 'playing' || !picture || align.open) return;
+  const now = clock();
   const [u, v] = picture.at(e.clientX, e.clientY);
-  shoot({ x: u * SW, y: v * SH }, clock());
+  const sx = u * SW, sy = v * SH;
+  if (e.pointerType === 'touch' && run) {
+    if (run.ammo.ducked) {
+      if (duckedAt === null || now - duckedAt >= 0.25) reload();
+      return;
+    }
+    if (ammoTrayRect && run.ammo.capacity !== null && run.ammo.left < run.ammo.capacity &&
+        sx >= ammoTrayRect.x && sx <= ammoTrayRect.x + ammoTrayRect.w && sy >= ammoTrayRect.y && sy <= ammoTrayRect.y + ammoTrayRect.h) {
+      reload();
+      return;
+    }
+  }
+  shoot({ x: sx, y: sy }, now);
 });
 
 function reload() {
   if (!run) return;
   const was = run.ammo.ducked;
   run.ammo.reload();
+  duckedAt = null;
   if (was) { mascot = { action: 'popUp', since: clock() }; }
   play('reload');
 }
@@ -311,8 +340,24 @@ function drawStarburst(x, y, rOuter, rInner, spikes, fill) {
 }
 
 function drawDarts(x, y, left, capacity) {
-  const trayW = capacity * 28 + 30;
-  hudPill(x - trayW + 18, y - 34, trayW, 68);
+  const maxW = 360;
+  const compact = capacity > 12;
+  const trayW = compact ? 186 : Math.min(maxW, capacity * 28 + 30);
+  const rx = x - trayW + 18, ry = y - 34;
+  ammoTrayRect = { x: rx, y: ry, w: trayW, h: 68 };
+  hudPill(rx, ry, trayW, 68);
+  if (compact) {
+    ctx.save();
+    ctx.translate(rx + 36, y);
+    ctx.fillStyle = left > 0 ? '#ff9d24' : 'rgba(255,255,255,0.12)';
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(-8, -22, 16, 40, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#221c1a';
+    ctx.beginPath(); ctx.roundRect(-8, 10, 16, 12, 5); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    arcadeText(`${left}/${capacity}`, rx + 116, y + 2, 32, 'center', '#fff9b8', '#ffb71c');
+    return;
+  }
   for (let i = 0; i < capacity; i++) {
     const dx = x - i * 28, full = i < left;
     ctx.save();
@@ -433,7 +478,8 @@ function drawSnowbank(now) {
   ctx.scale(pulse, pulse);
   arcadeText('RELOAD!', 0, 0, 78, 'center', '#fff8a8', '#ff6c1a');
   ctx.restore();
-  arcadeText('Penpen is hiding! Press Next or Space when loaded.', SW / 2, SH - 48, 30, 'center', '#ffffff', '#d6f0ff');
+  const hint = touchMode ? 'Penpen is hiding! Tap anywhere to reload.' : 'Penpen is hiding! Press Next or Space when loaded.';
+  arcadeText(hint, SW / 2, SH - 48, 30, 'center', '#ffffff', '#d6f0ff');
 }
 
 function drawStageBanner(title, stageNum, totalStages, phaseTime) {
@@ -533,7 +579,8 @@ function drawHud(now) {
     }
   }
 
-  if (run.ammo.capacity !== null) drawDarts(SW - 38, 50, run.ammo.left, run.ammo.capacity);
+  if (run.ammo.capacity !== null) drawDarts(SW - 178, 50, run.ammo.left, run.ammo.capacity);
+  else ammoTrayRect = null;
 }
 
 function drawVignette() {
