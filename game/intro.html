@@ -5,7 +5,14 @@
 <title>Penpen Defense — Animated Intro</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0d0a09; display: flex; align-items: center; justify-content: center; overflow: hidden; font-family: "Fredoka", "Cooper Black", "Trebuchet MS", sans-serif; }
-  canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; cursor: pointer; }
+  video, canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; cursor: pointer; background: #0d0a09; }
+  video[hidden], canvas[hidden], #soundHint[hidden] { display: none; }
+  #soundHint {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 3;
+    padding: 10px 22px; border-radius: 24px; border: 3px solid #1b1410;
+    background: linear-gradient(180deg, #fff07a, #f59e1d); color: #1b1410;
+    font: 900 18px inherit; cursor: pointer; box-shadow: 0 4px 0 #1b1410;
+  }
   #bar { position: fixed; bottom: 18px; right: 20px; display: flex; gap: 10px; z-index: 2; }
   #bar button, #bar a {
     font: 900 18px inherit; padding: 8px 20px; border-radius: 24px; border: 3px solid #1b1410;
@@ -16,7 +23,9 @@
 </style>
 </head>
 <body>
-<canvas id="c" width="1600" height="900"></canvas>
+<video id="v" src="./assets/intro.mp4" playsinline controls></video>
+<canvas id="c" width="1600" height="900" hidden></canvas>
+<button id="soundHint" type="button" hidden>Click for Sound</button>
 <div id="bar">
   <button id="replay" type="button">Replay</button>
   <a href="./">Play Game</a>
@@ -28,41 +37,71 @@
 
   const params = new URLSearchParams(location.search);
   const renderMode = params.has('render');
-  if (renderMode) document.getElementById('bar').style.display = 'none';
-
+  const canvasMode = renderMode || params.has('canvas');
+  const video = document.getElementById('v');
   const canvas = document.getElementById('c');
-  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('soundHint');
 
-  await preload();
-
-  // Deterministic frame hook for MP4 video export
-  globalThis.__renderIntroFrame = (t) => {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    drawIntro(ctx, t, 1600, 900);
-  };
-  globalThis.__introReady = true;
-
-  if (renderMode) {
-    globalThis.__renderIntroFrame(0);
-  } else {
-    let start = performance.now() / 1000;
-    let nextCue = 0;
-    const reset = () => { start = performance.now() / 1000; nextCue = 0; };
-    document.getElementById('replay').addEventListener('click', reset);
-    canvas.addEventListener('click', reset);
-    function frame() {
-      const elapsed = performance.now() / 1000 - start;
-      const t = elapsed % (INTRO_DURATION + 0.6);
-      if (t < 0.05 && nextCue > 0) nextCue = 0;
-      while (nextCue < INTRO_CUES.length && INTRO_CUES[nextCue].at <= t) {
-        play(INTRO_CUES[nextCue].sound);
-        nextCue++;
-      }
+  if (canvasMode) {
+    video.hidden = true;
+    canvas.hidden = false;
+    if (renderMode) document.getElementById('bar').style.display = 'none';
+    const ctx = canvas.getContext('2d');
+    await preload();
+    globalThis.__renderIntroFrame = (t) => {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      drawIntro(ctx, Math.min(t, INTRO_DURATION), 1600, 900);
+      drawIntro(ctx, t, 1600, 900);
+    };
+    globalThis.__introReady = true;
+
+    if (renderMode) {
+      globalThis.__renderIntroFrame(0);
+    } else {
+      let start = performance.now() / 1000;
+      let nextCue = 0;
+      const reset = () => { start = performance.now() / 1000; nextCue = 0; };
+      document.getElementById('replay').addEventListener('click', reset);
+      canvas.addEventListener('click', reset);
+      function frame() {
+        const elapsed = performance.now() / 1000 - start;
+        const t = elapsed % (INTRO_DURATION + 0.6);
+        if (t < 0.05 && nextCue > 0) nextCue = 0;
+        while (nextCue < INTRO_CUES.length && INTRO_CUES[nextCue].at <= t) {
+          play(INTRO_CUES[nextCue].sound);
+          nextCue++;
+        }
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        drawIntro(ctx, Math.min(t, INTRO_DURATION), 1600, 900);
+        requestAnimationFrame(frame);
+      }
       requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
+  } else {
+    const startVideo = async (unmute = true) => {
+      if (unmute) video.muted = false;
+      try {
+        await video.play();
+        hint.hidden = !video.muted;
+      } catch {
+        video.muted = true;
+        hint.hidden = false;
+        video.play().catch(() => {});
+      }
+    };
+    hint.addEventListener('click', () => {
+      video.muted = false;
+      video.currentTime = 0;
+      hint.hidden = true;
+      video.play().catch(() => {});
+    });
+    document.getElementById('replay').addEventListener('click', () => {
+      video.currentTime = 0;
+      startVideo(true);
+    });
+    video.addEventListener('volumechange', () => {
+      if (!video.muted) hint.hidden = true;
+    });
+    startVideo(true);
   }
 </script>
 </body>

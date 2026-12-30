@@ -66,7 +66,8 @@ state = { ...state, difficulty: difficultyOf(state.player) };
 setMuted(state.settings.muted);
 let run = null, puffs = [], particles = [], mascot = { action: 'idle', since: 0 }, duckedAt = null, finishing = null, online = true, cameraOnline = true;
 let shake = { amp: 0, since: 0 }, scorePopAt = -10, fishPulseAt = -10, bucketJostleAt = -10;
-let intro = { since: 0, nextCue: 0 };
+const introVideo = $('introVideo');
+let intro = { since: 0, nextCue: 0, useVideo: false };
 let hitStreak = 0, lastHitAt = -10, lastShotX = SW / 2, lastCountdownSec = null;
 let touchMode = (navigator.maxTouchPoints ?? 0) > 0 || 'ontouchstart' in window;
 const PAUSE_ONLY = new Set(['resume', 'end', 'quit']);
@@ -120,15 +121,37 @@ function dispatch(event) {
   showScreens();
 }
 
+function startIntro() {
+  intro = { since: clock(), nextCue: 0, useVideo: Boolean(introVideo) };
+  if (!introVideo) return;
+  introVideo.muted = state.settings.muted;
+  introVideo.currentTime = 0;
+  introVideo.hidden = false;
+  const p = introVideo.play();
+  if (p && typeof p.catch === 'function') {
+    p.catch(() => {
+      if (state.screen !== 'intro') return;
+      introVideo.hidden = true;
+      intro = { since: clock(), nextCue: 0, useVideo: false };
+    });
+  }
+}
+
+function stopIntro() {
+  if (!introVideo) return;
+  introVideo.pause();
+  introVideo.hidden = true;
+}
+
 function act(a) {
   if (a.type === 'start') startRun(a);
   else if (a.type === 'player') { store('player', a.name); state = { ...state, difficulty: difficultyOf(a.name) }; }
   else if (a.type === 'difficulty') { state = { ...state, difficulty: a.name }; if (state.player === GUEST || !state.player) store('guestDifficulty', a.name); else setDifficulty(state.player, a.name).then((d) => d && (scores = d)); }
-  else if (a.type === 'settings') { store('settings', state.settings); setMuted(state.settings.muted); }
+  else if (a.type === 'settings') { store('settings', state.settings); setMuted(state.settings.muted); if (introVideo) introVideo.muted = state.settings.muted; }
   else if (a.type === 'lineup') align.show();
   else if (a.type === 'end') { if (run && finishing !== Infinity) { finishing = Infinity; finish(); } }
   else if (a.type === 'quit') { run = null; puffs = []; particles = []; duckedAt = null; finishing = null; mascot = { action: 'idle', since: clock() }; }
-  else if (a.type === 'intro') { intro = { since: clock(), nextCue: 0 }; }
+  else if (a.type === 'intro') startIntro();
   else if (a.type === 'addPlayer') { $('addForm').hidden = false; $('newName').value = ''; $('newName').focus(); }
 }
 
@@ -145,6 +168,8 @@ function showScreens() {
   $('menu').hidden = !menu; $('results').hidden = state.screen !== 'results';
   $('hudMenu').hidden = state.screen !== 'playing';
   $('skipIntro').hidden = state.screen !== 'intro';
+  if (state.screen !== 'intro') stopIntro();
+  else if (introVideo) introVideo.hidden = !intro.useVideo;
   $('stage').classList.toggle('playing', state.screen === 'playing');
   if (menu) {
     $('menuTitle').textContent = TITLES[state.screen];
@@ -230,6 +255,17 @@ $('skipIntro').addEventListener('click', (e) => {
   e.stopPropagation();
   if (state.screen === 'intro') dispatch({ type: 'skip' });
 });
+if (introVideo) {
+  introVideo.addEventListener('ended', () => {
+    if (state.screen === 'intro' && intro.useVideo) dispatch({ type: 'done' });
+  });
+  introVideo.addEventListener('error', () => {
+    if (state.screen === 'intro' && intro.useVideo) {
+      introVideo.hidden = true;
+      intro = { since: clock(), nextCue: 0, useVideo: false };
+    }
+  });
+}
 
 let ammoTrayRect = null;
 $('stage').addEventListener('pointerdown', (e) => {
@@ -621,7 +657,7 @@ function render(now) {
   const k = canvas.width / SW;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   if (state.screen === 'intro') {
-    drawIntro(ctx, now - intro.since, SW, SH);
+    if (!intro.useVideo) drawIntro(ctx, now - intro.since, SW, SH);
     return;
   }
   // Screen shake transform during active play
@@ -663,7 +699,7 @@ let last = clock();
 function frame() {
   const now = clock(), dt = Math.min(0.05, now - last);
   last = now;
-  if (state.screen === 'intro' && !align.open) {
+  if (state.screen === 'intro' && !align.open && !intro.useVideo) {
     const t = now - intro.since;
     while (intro.nextCue < INTRO_CUES.length && INTRO_CUES[intro.nextCue].at <= t) {
       play(INTRO_CUES[intro.nextCue].sound);
