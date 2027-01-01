@@ -7,6 +7,7 @@ import { POINTS, accuracy } from './score.js';
 import { draw, sample } from './rig.js';
 import bullseye, { RADIUS as BULL_R } from './art/bullseye.js';
 import cutout, { RADIUS as CUT_R } from './art/cutout.js';
+import { FallingHat, HAT_ID } from './hat.js';
 
 const ROPE = 200; // a swinging target hangs this far below its pivot
 
@@ -28,12 +29,14 @@ export class PracticeRound {
     this.layout = LAYOUTS[layoutName]; this.layoutName = layoutName; this.difficulty = difficulty; this.seconds = seconds;
     this.ammo = new Ammo({ capacity, reloadSeconds });
     this.history = new History(0.5);
+    this.hat = new FallingHat({ firstAt: 9.0, interval: 15, speed: 105 * difficulty.targetSpeed, scale: difficulty.targetScale });
     this.tau = 0; this.points = 0; this.darts = 0; this.hits = 0;
     this.marks = []; this.offsets = []; this.events = [];
   }
 
   get done() { return this.seconds !== null && this.tau >= this.seconds; }
   get timeLeft() { return this.seconds === null ? null : Math.max(0, this.seconds - this.tau); }
+  get hatFalling() { return this.hat.active; }
 
   placed() { return this.layout.map((t, i) => ({ ...placeTarget(t, this.tau, this.difficulty), target: t, id: `t${i}` })); }
 
@@ -43,8 +46,9 @@ export class PracticeRound {
     if (this.done) return;
     this.now = now; this.tau += dt;
     this.ammo.update(dt);
-    this.history.push(now, this.shapes());
-    if (this.done) this.events.push({ type: 'done' });
+    this.hat.update(dt);
+    this.history.push(now, [...this.shapes(), ...this.hat.shape()]);
+    if (this.done) { this.hat.reset(); this.events.push({ type: 'done' }); }
   }
 
   shoot(point, t) {
@@ -53,6 +57,17 @@ export class PracticeRound {
     if (this.ammo.ducked) this.events.push({ type: 'empty' });
     const snapshot = this.history.at(t), id = hitTest(snapshot, point, this.difficulty.pad);
     if (!id) { this.marks.push({ ...point, t, kind: 'miss' }); return { kind: 'miss', points: 0 }; }
+    if (id === HAT_ID) {
+      const hr = this.hat.hit();
+      if (hr) {
+        this.hits++; this.points += hr.points;
+        this.marks.push({ ...point, t, kind: 'hat' });
+        this.events.push({ type: 'hat', points: hr.points, x: hr.x, y: hr.y });
+        return { kind: 'hat', points: hr.points };
+      }
+      this.marks.push({ ...point, t, kind: 'miss' });
+      return { kind: 'miss', points: 0 };
+    }
     const shape = snapshot.find((s) => s.id === id), target = this.layout[Number(id.slice(1))];
     this.hits++;
     if (target.kind === 'cutout') {
@@ -76,6 +91,7 @@ export class PracticeRound {
       draw(ctx, art, { x: p.x, y: p.y, scale, flip: false }, sample(art.anims.idle, t), { t, critter: p.target.critter });
       ctx.restore();
     }
+    this.hat.draw(ctx, t);
   }
 
   takeEvents() { const e = this.events; this.events = []; return e; }

@@ -3,6 +3,9 @@
 // Layers paint wide past each side of the stage, so the camera can travel smoothly in from x = -400.
 import { PALETTE as C, ink, flat, ellipse } from './style.js';
 import { sprite, drawGrounded } from './assets.js';
+import { draw as drawRig, sample } from './rig.js';
+import flower from './art/flower.js';
+import chilly from './art/chilly.js';
 
 const X0 = -600, X1 = 2200;
 
@@ -164,7 +167,16 @@ const hole = (x, y) => (ctx, w, h, t) => {
   ctx.restore();
 };
 
-const layer = (depth, ...draws) => ({ depth, draw: (ctx, w, h, t) => draws.forEach((d) => d(ctx, w, h, t)) });
+/** Animated background penguin friend cheering from the snow (Chilly loses his hat while it's falling!). */
+const buddy = (art, x, y, scale = 0.4, flip = false, phase = 0) => (ctx, w, h, t, opts = {}) => {
+  groundShadow(ctx, x, y - 2, 52 * scale / 0.4, 12 * scale / 0.4);
+  const anim = art.anims.wave ?? art.anims.idle;
+  const look = { t: t + phase };
+  if (art === chilly && opts.hatFalling) look.noHat = true;
+  drawRig(ctx, art, { x, y, scale, flip }, sample(anim, t + phase), look);
+};
+
+const layer = (depth, ...draws) => ({ depth, draw: (ctx, w, h, t, opts) => draws.forEach((d) => d(ctx, w, h, t, opts)) });
 
 export const BACKDROPS = {
   shore: {
@@ -172,6 +184,7 @@ export const BACKDROPS = {
       layer(8, paintedScene('shore', C.skyHigh, C.sky)),
       layer(4, sunbeams(1000, 140, 'rgba(255,244,195,0.14)'), sparkles(440, 620, 14)),
       layer(2, snowfall(20, 20, 'rgba(255,255,255,0.65)')),
+      layer(1.5, buddy(flower, 185, 628, 0.42, false, 0.2), buddy(chilly, 1415, 620, 0.42, true, 0.85)),
       layer(1, rock(420, 600), rock(1150, 580, 0.9)),
     ],
     cover: [[420, 580], [1150, 560]],
@@ -181,6 +194,7 @@ export const BACKDROPS = {
       layer(8, paintedScene('fishingHole', C.skyHigh, '#f2d9a8')),
       layer(4, sparkles(580, 860, 18, 'rgba(255,255,255,0.9)')),
       layer(2, snowfall(26, 26, 'rgba(255,255,255,0.75)')),
+      layer(1.5, buddy(flower, 185, 635, 0.4, false, 0.4), buddy(chilly, 1415, 635, 0.4, true, 1.1)),
       layer(1, hole(380, 735), hole(1220, 735), hole(800, 655)),
     ],
     cover: [],
@@ -190,6 +204,7 @@ export const BACKDROPS = {
       layer(8, paintedScene('woods', '#a9c7c4', '#ecd3a0')),
       layer(4, sunbeams(480, 80, 'rgba(255,232,168,0.13)')),
       layer(2, snowfall(34, 30, 'rgba(255,252,240,0.8)')),
+      layer(1.5, buddy(flower, 165, 690, 0.4, false, 0.1), buddy(chilly, 1435, 690, 0.4, true, 0.75)),
       layer(1, pine(330, 720, 0.9), pine(620, 740, 0.75), pine(980, 740, 0.75), pine(1230, 720, 0.9)),
     ],
     cover: [[330, 700], [620, 720], [980, 720], [1230, 700]],
@@ -199,6 +214,7 @@ export const BACKDROPS = {
       layer(8, paintedScene('village', '#c9b7d6', '#f0c98e')),
       layer(4, sparkles(40, 240, 14, 'rgba(255,246,184,0.85)')),
       layer(2, igloo(800, 620, 0.8), snowfall(28, 24, 'rgba(255,250,245,0.75)')),
+      layer(1.5, buddy(flower, 155, 685, 0.4, false, 0.35), buddy(chilly, 1445, 685, 0.4, true, 0.95)),
       layer(1, igloo(360, 710), igloo(1240, 710)),
     ],
     cover: [[360, 690], [1240, 690], [800, 600]],
@@ -208,6 +224,7 @@ export const BACKDROPS = {
       layer(8, paintedScene('iceberg', '#e3926a', '#f6d38c')),
       layer(4, sunbeams(800, 420, 'rgba(255,220,130,0.16)'), sparkles(460, 720, 16, 'rgba(255,238,180,0.9)')),
       layer(2, snowfall(24, 32, 'rgba(255,244,225,0.72)')),
+      layer(1.5, buddy(flower, 180, 665, 0.4, false, 0.25), buddy(chilly, 1420, 665, 0.4, true, 0.9)),
       layer(1, berg(1200, 660, 0.9), berg(400, 660, 0.9)),
     ],
     cover: [[1200, 620], [400, 620]],
@@ -216,20 +233,21 @@ export const BACKDROPS = {
     layers: [
       layer(6, paintedScene('gallery', '#c99a62', '#8f5528')),
       layer(3, galleryLights(48)),
+      layer(1.5, buddy(flower, 155, 835, 0.42, false, 0.15), buddy(chilly, 1445, 835, 0.42, true, 0.7)),
       layer(1, sparkles(25, 110, 10, 'rgba(255,235,140,0.8)')),
     ],
     cover: [],
   },
 };
 
-export function drawBackdrop(ctx, backdrop, camera, w, h, t) {
+export function drawBackdrop(ctx, backdrop, camera, w, h, t, opts = {}) {
   for (const l of backdrop.layers) {
     ctx.save();
     const zoom = 1 + ((camera.zoom ?? 1) - 1) / l.depth;
     ctx.translate(w / 2, h / 2);
     ctx.scale(zoom, zoom);
     ctx.translate(-w / 2 - camera.x / l.depth, -h / 2 - (camera.y ?? 0) / l.depth);
-    l.draw(ctx, w, h, t);
+    l.draw(ctx, w, h, t, opts);
     ctx.restore();
   }
 }

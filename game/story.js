@@ -6,6 +6,7 @@ import { hitTest } from './hit.js';
 import { POINTS, storyTotal, accuracy } from './score.js';
 import { PILE } from './level.js';
 import { critterArt } from './critter-art.js';
+import { FallingHat, HAT_ID } from './hat.js';
 
 const lerp = (a, b, s) => a + (b - a) * s;
 const ease = (s) => s * s * (3 - 2 * s);
@@ -17,6 +18,7 @@ export class StoryRun {
     this.ammo = new Ammo({ capacity, reloadSeconds });
     this.pile = { x: PILE[0], y: PILE[1], fish: level.fish };
     this.history = new History(0.5);
+    this.hat = new FallingHat({ firstAt: 5.5, interval: 14, speed: 100 * (difficulty.critterSpeed ?? 1), scale: difficulty.targetScale ?? 1 });
     this.points = 0; this.darts = 0; this.hits = 0;
     this.critters = []; this.byId = new Map(); this.made = 0;
     this.events = []; // what just happened, for sounds and Penpen's reactions: { type, ... }
@@ -25,8 +27,9 @@ export class StoryRun {
 
   get scene() { return this.level.scenes[this.sceneIndex]; }
   get fish() { return this.pile.fish; }
+  get hatFalling() { return this.hat.active; }
 
-  startTravel() { this.phase = 'travel'; this.phaseTime = 0; this.events.push({ type: 'travel' }); }
+  startTravel() { this.phase = 'travel'; this.phaseTime = 0; this.hat.reset(5.5); this.events.push({ type: 'travel' }); }
 
   startWave(i) {
     this.phase = 'wave'; this.waveIndex = i; this.phaseTime = 0;
@@ -60,11 +63,12 @@ export class StoryRun {
         c.update(dt, world);
         if (this.pile.fish < before) this.events.push({ type: 'stolen', kind: c.kind });
       }
-      this.history.push(now, this.critters.flatMap((c) => c.shapes()));
+      this.hat.update(dt);
+      this.history.push(now, [...this.critters.flatMap((c) => c.shapes()), ...this.hat.shape()]);
       if (!this.pending.length && this.critters.every((c) => c.done)) {
         if (this.waveIndex + 1 < this.scene.waves.length) this.startWave(this.waveIndex + 1);
         else if (this.sceneIndex + 1 < this.level.scenes.length) { this.sceneIndex++; this.critters = []; this.startTravel(); }
-        else { this.phase = 'done'; this.events.push({ type: 'done' }); }
+        else { this.phase = 'done'; this.hat.reset(); this.events.push({ type: 'done' }); }
       }
     }
   }
@@ -74,7 +78,16 @@ export class StoryRun {
     if (this.phase !== 'wave' || !this.ammo.fire()) return { kind: 'ignored', points: 0 };
     this.darts++;
     if (this.ammo.ducked) this.events.push({ type: 'empty' });
-    const id = hitTest(this.history.at(t), point, this.difficulty.pad), c = id && this.byId.get(id);
+    const id = hitTest(this.history.at(t), point, this.difficulty.pad);
+    if (id === HAT_ID) {
+      const hr = this.hat.hit();
+      if (hr) {
+        this.hits++; this.points += hr.points;
+        this.events.push({ type: 'hat', points: hr.points, x: hr.x, y: hr.y });
+        return { kind: 'hat', points: hr.points };
+      }
+    }
+    const c = id && this.byId.get(id);
     const r = c ? c.hit(t, true) : null;
     if (!r) return { kind: 'miss', points: 0 };
     this.hits++; this.points += r.points;
@@ -91,6 +104,7 @@ export class StoryRun {
 
   draw(ctx, t) {
     for (const c of [...this.critters].sort((a, b) => a.y - b.y)) c.draw(ctx, t);
+    this.hat.draw(ctx, t);
   }
 }
 

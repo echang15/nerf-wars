@@ -19,6 +19,7 @@ import penpen from './art/penpen.js';
 import fishpile from './art/fishpile.js';
 import snowbank from './art/snowbank.js';
 import { drawIntro, INTRO_DURATION, INTRO_CUES } from './intro.js';
+import { drawEndScene } from './endscene.js';
 
 const $ = (id) => document.getElementById(id);
 const store = (k, v) => { try { return v === undefined ? JSON.parse(localStorage.getItem('penpen.' + k)) : localStorage.setItem('penpen.' + k, JSON.stringify(v)); } catch { return null; } };
@@ -65,7 +66,7 @@ let state = initialMenu({ players: playerNames(), player: initialPlayer, setting
 state = { ...state, difficulty: difficultyOf(state.player) };
 setMuted(state.settings.muted);
 let run = null, puffs = [], particles = [], mascot = { action: 'idle', since: 0 }, duckedAt = null, finishing = null, online = true, cameraOnline = true;
-let shake = { amp: 0, since: 0 }, scorePopAt = -10, fishPulseAt = -10, bucketJostleAt = -10;
+let shake = { amp: 0, since: 0 }, scorePopAt = -10, fishPulseAt = -10, bucketJostleAt = -10, endSceneSince = 0;
 const introVideo = $('introVideo');
 let intro = { since: 0, nextCue: 0, useVideo: false };
 let hitStreak = 0, lastHitAt = -10, lastShotX = SW / 2, lastCountdownSec = null;
@@ -84,19 +85,22 @@ function spawnHitParticles(x, y, kind) {
     }
     return;
   }
-  const palette = ['#ffe14d', '#ff7b29', '#ff3b30', '#4dd8ff', '#ffffff'];
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
-    const spd = 140 + Math.random() * 240;
+  const palette = kind === 'hat'
+    ? ['#fff799', '#ffd038', '#ff3b30', '#ffffff', '#ff8c24']
+    : ['#ffe14d', '#ff7b29', '#ff3b30', '#4dd8ff', '#ffffff'];
+  const count = kind === 'hat' ? 26 : 14;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+    const spd = (kind === 'hat' ? 180 : 140) + Math.random() * 260;
     particles.push({
       x, y,
       vx: Math.cos(a) * spd,
-      vy: Math.sin(a) * spd - 90,
-      r: 8 + Math.random() * 8,
+      vy: Math.sin(a) * spd - (kind === 'hat' ? 120 : 90),
+      r: (kind === 'hat' ? 10 : 8) + Math.random() * 8,
       color: palette[i % palette.length],
       kind: i % 2 === 0 ? 'star' : 'confetti',
       born: now,
-      life: 0.65 + Math.random() * 0.25,
+      life: (kind === 'hat' ? 0.85 : 0.65) + Math.random() * 0.25,
       rot: Math.random() * Math.PI * 2,
       vr: (Math.random() - 0.5) * 14,
     });
@@ -149,7 +153,7 @@ function act(a) {
   else if (a.type === 'difficulty') { state = { ...state, difficulty: a.name }; if (state.player === GUEST || !state.player) store('guestDifficulty', a.name); else setDifficulty(state.player, a.name).then((d) => d && (scores = d)); }
   else if (a.type === 'settings') { store('settings', state.settings); setMuted(state.settings.muted); if (introVideo) introVideo.muted = state.settings.muted; }
   else if (a.type === 'lineup') align.show();
-  else if (a.type === 'end') { if (run && finishing !== Infinity) { finishing = Infinity; finish(); } }
+  else if (a.type === 'end') { if (run && finishing !== Infinity) { endSceneSince = clock(); finishing = Infinity; finish(); } }
   else if (a.type === 'quit') { run = null; puffs = []; particles = []; duckedAt = null; finishing = null; mascot = { action: 'idle', since: clock() }; }
   else if (a.type === 'intro') startIntro();
   else if (a.type === 'addPlayer') { $('addForm').hidden = false; $('newName').value = ''; $('newName').focus(); }
@@ -492,8 +496,9 @@ function drawPuffs(now) {
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(fs * 0.5);
-        ctx.scale(0.5 + fs * 0.9, 0.5 + fs * 0.9);
-        drawStarburst(0, 0, 56, 26, 9, p.points >= 100 ? '#ff5722' : '#ffd83d');
+        const burstScale = p.kind === 'hat' ? 0.7 + fs * 1.15 : 0.5 + fs * 0.9;
+        ctx.scale(burstScale, burstScale);
+        drawStarburst(0, 0, 56, 26, 9, p.kind === 'hat' ? '#ff3b30' : p.points >= 100 ? '#ff5722' : '#ffd83d');
         drawStarburst(0, 0, 34, 16, 9, '#fff9b0');
         ctx.restore();
       }
@@ -505,14 +510,16 @@ function drawPuffs(now) {
       // Bouncing arcade callout text
       if (p.points) {
         ctx.globalAlpha = s > 0.72 ? (1 - s) / 0.28 : 1;
-        const label = p.kind === 'ring' && p.ring === 0
-          ? `BULLSEYE! +${p.points}`
-          : p.kind === 'bonk' && p.points >= 100
-            ? `BONK! +${p.points}`
-            : `+${p.points}`;
-        const sz = Math.round((p.points >= 100 ? 48 : 38) * pop);
+        const label = p.kind === 'hat'
+          ? `CHILLY'S HAT! +${p.points}`
+          : p.kind === 'ring' && p.ring === 0
+            ? `BULLSEYE! +${p.points}`
+            : p.kind === 'bonk' && p.points >= 100
+              ? `BONK! +${p.points}`
+              : `+${p.points}`;
+        const sz = Math.round((p.kind === 'hat' ? 54 : p.points >= 100 ? 48 : 38) * pop);
         const topC = p.points >= 100 ? '#fff9a6' : '#ffffff';
-        const botC = p.points >= 100 ? '#ff881a' : '#ffd038';
+        const botC = p.kind === 'hat' ? '#ff5722' : p.points >= 100 ? '#ff881a' : '#ffd038';
         arcadeText(label, p.x, p.y - 44 - 64 * s, sz, 'center', topC, botC);
       }
     }
@@ -667,17 +674,29 @@ function render(now) {
     ctx.translate((Math.random() - 0.5) * 2 * decay, (Math.random() - 0.5) * 2 * decay);
   }
   ctx.fillStyle = C.paper; ctx.fillRect(-30, -30, SW + 60, SH + 60);
-  const showRun = run && (state.paused || state.screen === 'playing' || state.screen === 'results');
+  const showEnd = run && (state.screen === 'results' || (state.screen === 'playing' && finishing !== null));
+  if (showEnd) {
+    drawEndScene(ctx, now - endSceneSince, SW, SH, {
+      fish: run.mode === 'story' ? run.fish : 10,
+      showBanner: state.screen !== 'results',
+    });
+    drawParticles(now);
+    drawPuffs(now);
+    drawVignette();
+    return;
+  }
+  const showRun = run && (state.paused || state.screen === 'playing');
   if (showRun) {
+    const bgOpts = { hatFalling: Boolean(run.hatFalling) };
     if (run.mode === 'story') {
-      drawBackdrop(ctx, BACKDROPS[run.scene.backdrop], run.camera, SW, SH, now);
+      drawBackdrop(ctx, BACKDROPS[run.scene.backdrop], run.camera, SW, SH, now, bgOpts);
       run.draw(ctx, now);
       flat(ctx, ellipse(PILE[0], PILE[1] + 38, 86, 20), 'rgba(20, 36, 54, 0.28)');
       const bucketAnim = now - bucketJostleAt < 0.4 ? fishpile.anims.jostle : fishpile.anims.idle;
       const bucketT = now - bucketJostleAt < 0.4 ? now - bucketJostleAt : now;
       drawRig(ctx, fishpile, { x: PILE[0], y: PILE[1] + 40, scale: 0.85, flip: false }, sample(bucketAnim, bucketT), { fish: run.fish });
     } else {
-      drawBackdrop(ctx, BACKDROPS.gallery, { x: 0, y: 0, zoom: 1 }, SW, SH, now);
+      drawBackdrop(ctx, BACKDROPS.gallery, { x: 0, y: 0, zoom: 1 }, SW, SH, now, bgOpts);
       run.draw(ctx, now);
     }
     drawParticles(now);
@@ -710,9 +729,10 @@ function frame() {
   if (run && state.screen === 'playing' && !align.open) {
     run.update(dt, now);
     for (const ev of run.takeEvents()) {
-      const sound = { bonk: 'bonk', flinch: 'boing', recovered: 'slide', stolen: 'stolen', empty: 'empty', travel: 'whoosh', done: 'cheer', ring: 'ring', cutout: 'cutout' }[ev.type];
+      const sound = { bonk: 'bonk', flinch: 'boing', recovered: 'slide', stolen: 'stolen', empty: 'empty', travel: 'whoosh', done: 'cheer', ring: 'ring', cutout: 'cutout', hat: 'hatBonus' }[ev.type];
       if (sound) play(sound, { kind: ev.kind, x: ev.x ?? lastShotX, ring: ev.ring, combo: hitStreak });
-      if (ev.type === 'bonk' || ev.type === 'recovered' || ev.type === 'ring') mascot = { action: 'cheer', since: now };
+      if (ev.type === 'bonk' || ev.type === 'recovered' || ev.type === 'ring' || ev.type === 'hat') mascot = { action: 'cheer', since: now };
+      if (ev.type === 'hat') triggerShake(13);
       if (ev.type === 'recovered') { fishPulseAt = now; bucketJostleAt = now; }
       if (ev.type === 'stolen') { mascot = { action: 'worried', since: now }; fishPulseAt = now; bucketJostleAt = now; triggerShake(8); }
     }
@@ -724,8 +744,8 @@ function frame() {
       }
     }
     const over = run.mode === 'story' ? run.phase === 'done' : run.done;
-    if (over && finishing === null) finishing = now;
-    if (finishing !== null && now - finishing > 1.5) { finishing = Infinity; finish(); }
+    if (over && finishing === null) { finishing = now; endSceneSince = now; }
+    if (finishing !== null && now - finishing > 2.8) { finishing = Infinity; finish(); }
   }
   render(now);
   requestAnimationFrame(frame);

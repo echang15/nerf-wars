@@ -461,6 +461,22 @@ export const SOUNDS = {
     bell(880 * urgent, { dur: 0.11, vol: 0.14, bright: 1.1, wet: 0.25 });
     noise({ dur: 0.018, vol: 0.1, from: 3200, to: 2000, wet: 0.1 });
   },
+
+  /** Dazzling jackpot chime + warm brass chord for shooting Chilly's falling hat! */
+  hatBonus: (opts = {}) => {
+    const pan = opts.pan ?? panFromX(opts.x);
+    // Crisp celebratory pop
+    noise({ dur: 0.04, vol: 0.26, from: 2600, to: 1100, pan, wet: 0.2 });
+    voice({ type: 'sine', from: 420, to: 980, dur: 0.12, vol: 0.28, pan, wet: 0.35 });
+    // Sparkling upward glockenspiel jackpot arpeggio
+    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093.0].forEach((f, i) => {
+      bell(f, { at: i * 0.045, dur: 0.45, vol: 0.18, pan: clamp(pan + (i - 3) * 0.09, -0.6, 0.6), bright: 1.35 });
+    });
+    // Warm celebratory brass chord swell
+    [523.25, 659.25, 783.99].forEach((f, i) => {
+      brass(f, { at: 0.14, dur: 0.55, vol: 0.15, pan: (i - 1) * 0.22 });
+    });
+  },
 };
 
 export function play(name, opts) {
