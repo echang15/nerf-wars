@@ -56,6 +56,7 @@ export class StoryRun {
         const c = new Critter(s.kind, s.plan, this.difficulty, this.artFor(s.kind), id);
         c.now = now; c.shownAt = now;
         this.critters.push(c); this.byId.set(id, c);
+        if (s.kind === 'pelican') this.events.push({ type: 'bossEnter', kind: s.kind, x: c.x });
       }
       const world = { pile: this.pile, penpenDucked: this.ammo.ducked, now };
       for (const c of this.critters) {
@@ -63,7 +64,7 @@ export class StoryRun {
         c.update(dt, world);
         if (this.pile.fish < before) this.events.push({ type: 'stolen', kind: c.kind });
       }
-      this.hat.update(dt);
+      if (this.hat.update(dt)) this.events.push({ type: 'hatSpawn', x: this.hat.x });
       this.history.push(now, [...this.critters.flatMap((c) => c.shapes()), ...this.hat.shape()]);
       if (!this.pending.length && this.critters.every((c) => c.done)) {
         if (this.waveIndex + 1 < this.scene.waves.length) this.startWave(this.waveIndex + 1);

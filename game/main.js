@@ -230,6 +230,7 @@ function shoot(point, t) {
   if (state.screen !== 'playing' || !run || align.open) return; // in a menu: ignored
   const r = run.shoot(point, t);
   if (r.kind === 'ignored') return;
+  play('shoot', { x: point.x });
   const now = clock();
   lastShotX = point.x;
   if (run.ammo.ducked && duckedAt === null) { duckedAt = now; mascot = { action: 'duck', since: now }; }
@@ -729,7 +730,7 @@ function frame() {
   if (run && state.screen === 'playing' && !align.open) {
     run.update(dt, now);
     for (const ev of run.takeEvents()) {
-      const sound = { bonk: 'bonk', flinch: 'boing', recovered: 'slide', stolen: 'stolen', empty: 'empty', travel: 'whoosh', done: 'cheer', ring: 'ring', cutout: 'cutout', hat: 'hatBonus' }[ev.type];
+      const sound = { bonk: 'bonk', flinch: 'boing', recovered: 'slide', stolen: 'stolen', empty: 'empty', travel: 'whoosh', done: 'cheer', ring: 'ring', cutout: 'cutout', hat: 'hatBonus', hatSpawn: 'hatSpawn', bossEnter: 'bossEnter' }[ev.type];
       if (sound) play(sound, { kind: ev.kind, x: ev.x ?? lastShotX, ring: ev.ring, combo: hitStreak });
       if (ev.type === 'bonk' || ev.type === 'recovered' || ev.type === 'ring' || ev.type === 'hat') mascot = { action: 'cheer', since: now };
       if (ev.type === 'hat') triggerShake(13);

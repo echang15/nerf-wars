@@ -25,6 +25,7 @@ function makeMockAudioContext() {
     resume() {},
     createGain: () => ({ ...node(), gain: param(1) }),
     createDynamicsCompressor: () => ({ ...node(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }),
+    createWaveShaper: () => ({ ...node(), curve: null, oversample: 'none' }),
     createBiquadFilter: () => ({ ...node(), type: 'lowpass', frequency: param(1000), Q: param(1), gain: param(0) }),
     createConvolver: () => ({ ...node(), buffer: null }),
     createStereoPanner: () => ({ ...node(), pan: param(0) }),
@@ -66,9 +67,13 @@ test('every sound schedules valid Web Audio nodes across variants and respects m
     for (const ring of [0, 1, 2]) {
       play('ring', { ring, x: 800 });
     }
+    play('shoot', { x: 640 });
+    play('hatSpawn', { x: 900 });
+    play('hatBonus', { x: 900 });
+    play('bossEnter', { x: 800 });
     const beforeMute = mock.counts();
-    assert.ok(beforeMute.oscCount > 40, 'expected layered pitched voices');
-    assert.ok(beforeMute.bufCount > 10, 'expected filtered noise layers');
+    assert.ok(beforeMute.oscCount > 50, 'expected layered pitched voices');
+    assert.ok(beforeMute.bufCount > 15, 'expected filtered noise and modal impulse layers');
 
     setMuted(true);
     play('bonk', { kind: 'gull', x: 800 });

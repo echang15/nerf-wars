@@ -46,7 +46,7 @@ export class PracticeRound {
     if (this.done) return;
     this.now = now; this.tau += dt;
     this.ammo.update(dt);
-    this.hat.update(dt);
+    if (this.hat.update(dt)) this.events.push({ type: 'hatSpawn', x: this.hat.x });
     this.history.push(now, [...this.shapes(), ...this.hat.shape()]);
     if (this.done) { this.hat.reset(); this.events.push({ type: 'done' }); }
   }

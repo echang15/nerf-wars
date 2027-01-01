@@ -5,6 +5,8 @@ import { draw as drawRig, sample } from './rig.js';
 import { PALETTE as C, flat, ellipse, ink } from './style.js';
 import { fish } from './artkit.js';
 import penpen from './art/penpen.js';
+import flower from './art/flower.js';
+import chilly from './art/chilly.js';
 import gull from './art/gull.js';
 import seal from './art/seal.js';
 import fox from './art/fox.js';
@@ -208,15 +210,22 @@ export function drawIntro(ctx, t, w = 1600, h = 900) {
       : sample(fishpile.anims.idle, tt);
     drawRig(ctx, fishpile, { x: bx, y: by, scale: 0.92, flip: false }, bPose, { fish: 10 });
 
-    // Penpen waddles in, then jumps into a joyful cheer!
+    // Penpen waddles in, then jumps into a joyful cheer while Flower & Chilly wave alongside!
     const pPose = tt < 2.65 ? waddlePose(tt, 11, 0.06) : sample(penpen.anims.cheer, (tt - 2.65) % 0.85);
     drawRig(ctx, penpen, { x: px, y: py, scale: 0.92, flip: false }, pPose, { t: tt });
+
+    // Flower & Chilly cheering from the snowy banks
+    const fx = lerp(240, 390, walkU), cx = lerp(1380, 1180, walkU);
+    groundShadow(ctx, fx, 818, 62);
+    groundShadow(ctx, cx, 818, 64);
+    drawRig(ctx, flower, { x: fx, y: 822, scale: 0.82, flip: false }, sample(flower.anims.wave, tt), { t: tt });
+    drawRig(ctx, chilly, { x: cx, y: 822, scale: 0.82, flip: true }, sample(chilly.anims.wave, tt + 0.3), { t: tt });
 
     // Cheer sparkles at 2.75s above Penpen's head
     if (tt > 2.75 && tt < 3.8) drawBurstParticles(ctx, px, py - 335, tt - 2.75, 10);
 
     const capA = tt < 0.35 ? tt / 0.35 : tt > 3.6 ? (4.2 - tt) / 0.6 : 1;
-    drawCaption(ctx, 'A sunny morning in Penpen’s snowy world...', clamp(capA));
+    drawCaption(ctx, 'A sunny morning with Penpen, Flower & Chilly...', clamp(capA));
   }
 
   // ---- ACT 2A (4.2 – 6.2s): The Snowy Woods — Penpen explores, Fox & Puffin sneak behind!
@@ -390,14 +399,20 @@ export function drawIntro(ctx, t, w = 1600, h = 900) {
     const pelY = 560 + Math.sin(lt * 4.5) * 18;
     drawRig(ctx, pelican, { x: pelX, y: pelY, scale: 1.08, flip: true }, sample(pelican.anims.enter, lt), { t: tt, hp: 5 });
 
-    // Penpen standing heroically beside his full fish bucket on the left!
-    const bx = 560, by = 825;
-    const px = 340, py = 835;
-    groundShadow(ctx, bx, by - 4, 88);
-    groundShadow(ctx, px, py - 4, 78);
-    drawRig(ctx, fishpile, { x: bx, y: by, scale: 0.94, flip: false }, sample(fishpile.anims.idle, lt), { fish: 10 });
+    // Penpen, Flower, and Chilly standing heroically beside the full fish bucket!
+    const bx = 590, by = 825;
+    const fx = 185, fy = 838;
+    const px = 385, py = 835;
+    const cx = 805, cy = 838;
+    groundShadow(ctx, bx, by - 4, 86);
+    groundShadow(ctx, fx, fy - 4, 68);
+    groundShadow(ctx, px, py - 4, 74);
+    groundShadow(ctx, cx, cy - 4, 70);
+    drawRig(ctx, fishpile, { x: bx, y: by, scale: 0.9, flip: false }, sample(fishpile.anims.idle, lt), { fish: 10 });
+    drawRig(ctx, flower, { x: fx, y: fy, scale: 0.88, flip: false }, sample(lt < 1.0 ? flower.anims.wave : flower.anims.cheer, lt), { t: tt });
     const heroPose = lt < 1.0 ? waddlePose(lt, 9) : sample(penpen.anims.cheer, (lt - 1.0) % 0.9);
-    drawRig(ctx, penpen, { x: px, y: py, scale: 1.02, flip: false }, heroPose, { t: tt });
+    drawRig(ctx, penpen, { x: px, y: py, scale: 0.96, flip: false }, heroPose, { t: tt });
+    drawRig(ctx, chilly, { x: cx, y: cy, scale: 0.88, flip: true }, sample(lt < 1.0 ? chilly.anims.wave : chilly.anims.cheer, lt + 0.25), { t: tt });
 
     // Dramatic Arcade Title Slam at lt = 1.05s!
     if (lt >= 1.05) {

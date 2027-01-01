@@ -44,7 +44,7 @@ export class FallingHat {
   update(dt) {
     if (this.state === 'idle') {
       this.timer -= dt;
-      if (this.timer <= 0) this.spawn();
+      if (this.timer <= 0) { this.spawn(); return true; }
     } else if (this.state === 'falling') {
       this.age += dt;
       this.y += this.speed * dt;
@@ -60,6 +60,7 @@ export class FallingHat {
         this.timer = this.interval * (0.85 + this.rng() * 0.3);
       }
     }
+    return false;
   }
 
   shape() {
